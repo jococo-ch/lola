@@ -119,4 +119,17 @@ mod tests {
             ]
         );
     }
+
+    #[rstest]
+    fn post_row_has_name_budget_and_ytd_per_month(journal_df_01: DataFrame) {
+        let sheet = report_for(&journal_df_01, "202505");
+        let row = sheet.row_of("Ertrag Restauration").expect("row of post");
+        assert_eq!(sheet.content_at(row, 1), Some(&Content::Number(30.01)));
+        let months: Vec<Option<Content>> =
+            (2..=6).map(|c| sheet.content_at(row, c).cloned()).collect();
+        let expected: Vec<Option<Content>> = [1000.0, 1000.0, 1000.0, 1000.0, 1200.0]
+            .map(|v| Some(Content::Number(v)))
+            .to_vec();
+        assert_eq!(months, expected);
+    }
 }
