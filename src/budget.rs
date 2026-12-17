@@ -180,6 +180,19 @@ account_codes = ["31000"]
         assert_eq!(validation_error(&toml), expected);
     }
 
+    #[test]
+    fn account_assigned_to_more_than_one_post_is_invalid() {
+        let post_e31_with_30100 = POST_E31.replace(r#"["31000"]"#, r#"["31000", "30100"]"#);
+        let toml = budget_toml(
+            "[post_groups.revenue]\nsort = 1\nname = \"Ertrag\"\nposts = [\"E30\", \"E31\"]\n",
+            &format!("{POST_E30}{post_e31_with_30100}"),
+        );
+        assert_eq!(
+            validation_error(&toml),
+            "Account 30100 is assigned to more than one post"
+        );
+    }
+
     #[rstest]
     fn ordered_groups_follow_sort() {
         let budget = read_budget_from_samples();
