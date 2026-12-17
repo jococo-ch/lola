@@ -11,7 +11,8 @@ Note: The content of this repo was extracted from https://github.com/jococo-ch/l
 The cli application `lola` is used in context of the monthly-closing process of the Quartiertreffpunkt LoLa in Basel.
 
 After the general ledger has been updated, the accounts are exported to an Excel file via Banana accounting software.
-The subcommand `close` processes the Excel file and aggregates the year-to-date figures on the level of the LoLa budget.
+The subcommand `close` processes the Excel file and creates the budget year-to-date report for the management
+and the board.
 
 ## CLI
 
@@ -49,4 +50,29 @@ Options:
   -V, --version  Print version
 ```
 
-It dumps the aggregated year-to-date figures to the command line.
+The month is derived from the name of the accounts file (`konten_<yyyymm>_….xls`).
+The command writes the budget year-to-date report `LoLa_BudgetYTD_<yymm>_<yyyymmdd_HHMMSS>.xlsx`
+into the current directory, e.g. `LoLa_BudgetYTD_2611_20261217_201500.xlsx` for November 2026.
+
+The report contains one sheet `<yyyy> Total` with
+
+- the budget of the year,
+- one column per month from January up to the month of the accounts file with the year-to-date figures,
+  all calculated from the given accounts file (later corrections affect earlier months as well),
+- the remaining amount compared to the latest month: positive values are better than budgeted
+  (revenues: latest month minus budget, costs: budget minus latest month).
+
+Totals, results and remaining amounts are spreadsheet formulas, written together with their calculated results.
+
+### The budget configuration
+
+The budget configuration file defines
+
+- `post_groups`: the rows of the report in the order of `sort`. A group with `header` starts with a header row,
+  a group with `footer` ends with a total row and is part of the operating result (`Betriebs-Gew./Verl.`).
+  The posts of groups without footer are extraordinary and are added to the net result (`Rein-Gew./-Verlust`).
+- `posts`: the name, the accounts and the `factor` (`-1` for revenues, `1` for costs) of every budget post.
+- `years`: the budget amounts per post and year.
+
+The configuration is validated: every post is part of exactly one group, every account is assigned to at most one
+post, groups only refer to existing posts and posts of a group with footer share the same factor.
