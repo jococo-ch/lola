@@ -100,38 +100,49 @@ pub fn build_report(budget: &Budget, ytd: &YtdFigures) -> Sheet {
         .partition(|g| g.footer.is_some());
     let mut group_totals = Vec::new();
     for group in operating {
-        row = write_group(&mut sheet, row, group, budget, ytd);
+        (row, _) = write_group(&mut sheet, row, group, budget, ytd);
         group_totals.push(Term {
             row: row - 1,
             factor: group_factor(group, budget),
         });
         row += 1; // empty row after each group
     }
+    let operating_result = Term { row, factor: -1 };
     write_result_row(&mut sheet, row, "Betriebs-Gew./Verl.", &group_totals, ytd);
     row += 2; // result row and an empty row
+    let mut net_terms = vec![operating_result];
     for group in extraordinary {
-        row = write_group(&mut sheet, row, group, budget, ytd);
+        let posts;
+        (row, posts) = write_group(&mut sheet, row, group, budget, ytd);
+        net_terms.extend(posts);
         row += 1; // empty row after each group
     }
+    write_result_row(&mut sheet, row, "Rein-Gew./-Verlust", &net_terms, ytd);
     sheet
 }
 
-/// Writes the rows of a group (header, posts, footer) starting at `row`, returns the next free row
+/// Writes the rows of a group (header, posts, footer) starting at `row`,
+/// returns the next free row and the rows of the posts
 fn write_group(
     sheet: &mut Sheet,
     mut row: u32,
     group: &PostGroup,
     budget: &Budget,
     ytd: &YtdFigures,
-) -> u32 {
+) -> (u32, Vec<Term>) {
     if let Some(header) = &group.header {
         write_header_row(sheet, row, header, ytd);
         row += 1;
     }
     let first_post_row = row;
+    let mut posts = Vec::new();
     for key in &group.posts {
         if let Some(post) = budget.post(key) {
             write_post_row(sheet, row, key, post, budget, ytd);
+            posts.push(Term {
+                row,
+                factor: post.factor,
+            });
             row += 1;
         }
     }
@@ -139,7 +150,7 @@ fn write_group(
         write_footer_row(sheet, row, footer, first_post_row, ytd);
         row += 1;
     }
-    row
+    (row, posts)
 }
 
 /// The factor of a group, i.e. the factor of its first post
