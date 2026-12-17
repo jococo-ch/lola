@@ -298,6 +298,17 @@ mod tests {
             "print area: {workbook}"
         );
     }
+
+    #[test]
+    fn all_page_margins_are_one_centimeter() {
+        let parts = written_parts(&small_sheet(), &["xl/worksheets/sheet1.xml"]);
+        let worksheet = &parts[0];
+        let cm = (1.0_f64 / 2.54).to_string();
+        let expected = format!(
+            r#"<pageMargins left="{cm}" right="{cm}" top="{cm}" bottom="{cm}" header="{cm}" footer="{cm}"/>"#
+        );
+        assert!(worksheet.contains(&expected), "margins: {worksheet}");
+    }
     #[test]
     fn writes_texts_numbers_and_formulas_with_results() {
         let sheet = Sheet {
