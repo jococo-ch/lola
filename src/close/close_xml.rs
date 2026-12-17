@@ -28,7 +28,7 @@ pub fn do_closing_xml(
 
 /// reads the Excel XML format, extracting columns from sheet Journal:
 /// Date, Description, Debit, Credit, Amount.
-fn read_xml(input_path: &Path) -> Result<DataFrame, Box<dyn Error>> {
+pub(crate) fn read_xml(input_path: &Path) -> Result<DataFrame, Box<dyn Error>> {
     let file = BufReader::new(File::open(input_path)?);
     let mut reader = Reader::from_reader(file);
 

@@ -1,7 +1,10 @@
 use crate::budget::read_budget_config;
 use crate::close::close_xml::do_closing_xml;
+use crate::close::close_xml::read_xml;
 use crate::derive_month_from_accounts;
-use crate::report::Sheet;
+use crate::report::{Sheet, build_report};
+use crate::xlsx::write;
+use crate::ytd::YtdFigures;
 
 use chrono::NaiveDate;
 use polars::prelude::*;
@@ -13,29 +16,28 @@ use std::vec;
 
 pub(crate) mod close_xml;
 
-/// Read the file with the accounts information and create the closing file
+/// Read the file with the accounts information and create the budget ytd report file
 pub fn close(
     budget_config_file: &Path,
     accounts_file: &Path,
     ts: &str,
 ) -> Result<(), Box<dyn Error>> {
-    let account_file_name = accounts_file.as_os_str().to_str();
-    if let Some(extension) = accounts_file.extension().and_then(|e| e.to_str()) {
-        let month = derive_month_from_accounts(account_file_name, extension)?;
-        let budget = read_budget_config(budget_config_file)?;
-        match extension {
-            "xls" => {
-                let df = do_closing_xml(accounts_file, budget, &month)?;
-                write_closing_to_file(&df, "closing", &month, ts)?;
-                Ok(())
-            }
-            _ => Err(Box::from(format!(
-                "File extension {extension} is not supported."
-            ))),
-        }
-    } else {
-        Err("No valid file extension found".into())
+    let month = month_of(accounts_file)?;
+    let sheet = report_from_files(budget_config_file, accounts_file)?;
+    write(&sheet, &report_path(&month, ts))
+}
+
+/// Derives the closing month (`yyyymm`) from the name of the accounts file
+fn month_of(accounts_file: &Path) -> Result<String, Box<dyn Error>> {
+    let extension = accounts_file
+        .extension()
+        .and_then(|e| e.to_str())
+        .ok_or("No valid file extension found")?;
+    if extension != "xls" {
+        return Err(format!("File extension {extension} is not supported.").into());
     }
+    let file_name = accounts_file.file_name().and_then(|f| f.to_str());
+    Ok(derive_month_from_accounts(file_name, extension)?)
 }
 
 /// Creates a dataframe with dummy postings to extend the actual postings from the ledger
@@ -117,10 +119,14 @@ fn path_with_prefix(prefix: &str, month: &str, ts: &str) -> PathBuf {
 
 /// Creates the budget ytd report from the budget configuration and the accounts file
 fn report_from_files(
-    _budget_config_file: &Path,
-    _accounts_file: &Path,
+    budget_config_file: &Path,
+    accounts_file: &Path,
 ) -> Result<Sheet, Box<dyn Error>> {
-    Ok(Sheet::default())
+    let month = month_of(accounts_file)?;
+    let budget = read_budget_config(budget_config_file)?;
+    let journal = read_xml(accounts_file)?;
+    let ytd = YtdFigures::compute(&journal, &budget, &month)?;
+    Ok(build_report(&budget, &ytd))
 }
 
 /// Constructs the path of the report file from `month` (`yyyymm`) and `ts` (timestamp).
