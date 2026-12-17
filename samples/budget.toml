@@ -3,24 +3,35 @@ name = "LoLa Budget"
 [post_groups]
 
 [post_groups.revenue]
+sort = 1
 name = "Ertrag"
+header = "Ertrag"
+footer = "Total Ertrag"
 posts = ["E30", "E31", "E320", "E321", "E33", "E360", "E365", "E38"]
 
 [post_groups.costs_direct]
+sort = 2
 name = "Direkter Aufwand"
+header = "Aufwand"
+footer = "Total direkter Aufwand"
 posts = ["A40", "A41", "A42", "AXX"]
 
 [post_groups.costs_staff]
+sort = 3
 name = "Personal"
+footer = "Total Personalaufwand"
 posts = ["A520", "A521", "A57", "A590", "A599"]
 
 [post_groups.costs_remaining]
+sort = 4
 name = "Überiger Aufwand"
+footer = "Total übriger Aufwand"
 posts = ["A60A", "A60B", "A63", "A65X", "A651", "A66", "A68", "A69"]
 
 [post_groups.costs_extra]
+sort = 5
 name = "Ausserordentlicher Ertrag"
-posts = ["RX", "EX", "AX"]
+posts = ["EX", "AX"]
 
 [posts]
 
@@ -202,20 +213,14 @@ sort = 25
 factor = 1
 account_codes = ["69000"]
 
-[posts.RX]
-name = "Reserve"
-sort = 26
-factor = -1
-account_codes = []
-
 [posts.EX]
-name = "Ertrag"
+name = "Ausserord. Ertrag"
 sort = 27
 factor = -1
 account_codes = ["80000"]
 
 [posts.AX]
-name = "Aufwand"
+name = "Ausserord. Aufwand"
 sort = 28
 factor = 1
 account_codes = ["80100"]
@@ -255,7 +260,6 @@ A66 = 66.00
 A68 = 68.00
 A69 = 69.00
 
-RX = 1.0
 EX = 2.0
 AX = 3.0
 
@@ -291,6 +295,5 @@ A66 = 66.01
 A68 = 68.01
 A69 = 69.01
 
-RX = 1.1
 EX = 2.1
 AX = 3.1

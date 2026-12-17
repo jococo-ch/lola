@@ -1,136 +1,137 @@
 use chrono::NaiveDate;
 use polars::prelude::*;
 use quick_xml::escape::unescape;
-use quick_xml::events::Event;
+use quick_xml::events::{BytesEnd, BytesStart, BytesText, Event};
 use quick_xml::reader::Reader;
-use serde::Deserialize;
 use std::collections::HashMap;
 use std::error::Error;
-use std::fs;
 use std::fs::File;
 use std::io::BufReader;
 use std::path::Path;
 
-use crate::close::as_dataframe;
-use crate::close::get_last_of_month_nd;
-
-/// read account information from xml file with ending .xls
-pub fn do_closing_xml(
-    input_path: &Path,
-    budget: Budget,
-    month: &str,
-) -> Result<DataFrame, Box<dyn Error>> {
-    let journal = read_xml(input_path)?;
-    let dummy_accounts = as_dataframe(budget.get_first_account_per_post(), month)?;
-    let extended = journal.vstack(&dummy_accounts)?;
-    let aggregated = aggregate_balances(&extended, budget, month)?;
-    Ok(aggregated)
-}
-
 /// reads the Excel XML format, extracting columns from sheet Journal:
-/// Date, Description, Debit, Credit, Amount.
-fn read_xml(input_path: &Path) -> Result<DataFrame, Box<dyn Error>> {
-    let file = BufReader::new(File::open(input_path)?);
-    let mut reader = Reader::from_reader(file);
-
+/// Date, Debit, Credit, Amount.
+pub(crate) fn read_xml(input_path: &Path) -> Result<DataFrame, Box<dyn Error>> {
+    let mut reader = Reader::from_reader(BufReader::new(File::open(input_path)?));
     reader.config_mut().trim_text(true);
-
+    let mut parser = JournalParser::new()?;
     let mut buf = Vec::new();
-    let mut in_sheet = false;
-    let mut in_cell = false;
-    let mut cell_value = String::new();
-    let mut index: Option<u32> = None;
-    let mut row: HashMap<u32, String> = HashMap::new();
-    let mut df = new_empty_frame()?;
-
     loop {
-        match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(ref e)) => match e.name().as_ref() {
-                "Worksheet" => {
-                    for attr in e.attributes().flatten() {
-                        if attr.key.as_ref() == "ss:Name" {
-                            let raw_value = attr.value.as_ref();
-                            let unescaped_value = unescape(raw_value)?;
-                            if unescaped_value == Sheet::Journal.name() {
-                                in_sheet = true;
-                            }
-                        }
-                    }
-                }
-                "Cell" => {
-                    for attr in e.attributes().flatten() {
-                        if attr.key.as_ref() == "ss:Index" {
-                            let raw_value = attr.value.as_ref();
-                            let unescaped_value = unescape(raw_value)?;
-                            index = Some(unescaped_value.parse::<u32>()?);
-                            in_cell = in_sheet;
-                        }
-                    }
-                }
-                _ => {}
-            },
-            Ok(Event::End(ref e)) => match e.name().as_ref() {
-                "Worksheet" => {
-                    cell_value.clear();
-                    in_sheet = false;
-                    in_cell = false;
-                    row.clear();
-                }
-                "Cell" => {
-                    if in_cell {
-                        if let Some(i) = index {
-                            row.insert(i, cell_value.clone());
-                        }
-                        in_cell = false;
-                    }
-                }
-                "Row" if in_sheet => {
-                    let date_index = JournalColumn::Date as u32;
-                    let description_index = JournalColumn::Description as u32;
-                    let debit_index = JournalColumn::Debit as u32;
-                    let credit_index = JournalColumn::Credit as u32;
-                    let amount_index = JournalColumn::Amount as u32;
-                    let mut df_row = new_row(
-                        &row.remove(&date_index).unwrap_or("1/1/2100".into()),
-                        row.remove(&description_index)
-                            .unwrap_or("description missing".into()),
-                        &row.remove(&debit_index).unwrap_or("debit missing".into()),
-                        &row.remove(&credit_index).unwrap_or("credit missing".into()),
-                        &row.remove(&amount_index).unwrap_or("0.0".into()),
-                    )?;
-                    df_row = df_row.fill_null(FillNullStrategy::Zero)?;
-                    let filtered = df_row
-                        .clone()
-                        .lazy()
-                        .filter(
-                            col("Date").is_not_null().and(
-                                col("Date")
-                                    .str()
-                                    .contains(lit(r"^\d{4}-\d{2}-\d{2}$"), false),
-                            ),
-                        )
-                        .select([col("Date")])
-                        .collect()
-                        .unwrap();
-                    if filtered.shape().0 > 0 {
-                        df = df.vstack(&df_row)?;
-                    }
-                    row.clear();
-                }
-                _ => {}
-            },
-            Ok(Event::Text(e)) => {
-                if in_sheet && in_cell {
-                    cell_value = e.as_ref().into();
-                }
-            }
-            Ok(Event::Eof) => break,
-            Err(e) => return Err(Box::from(e)),
+        match reader.read_event_into(&mut buf)? {
+            Event::Start(ref e) => parser.on_start(e)?,
+            Event::End(ref e) => parser.on_end(e)?,
+            Event::Text(e) => parser.on_text(&e),
+            Event::Eof => break,
             _ => {}
         }
         buf.clear();
     }
-    Ok(df)
+    Ok(parser.journal)
+}
+
+/// The state while parsing the Excel XML file, collecting the postings of the sheet Journal
+struct JournalParser {
+    in_sheet: bool,
+    in_cell: bool,
+    cell_value: String,
+    index: Option<u32>,
+    row: HashMap<u32, String>,
+    journal: DataFrame,
+}
+
+impl JournalParser {
+    fn new() -> Result<Self, Box<dyn Error>> {
+        Ok(JournalParser {
+            in_sheet: false,
+            in_cell: false,
+            cell_value: String::new(),
+            index: None,
+            row: HashMap::new(),
+            journal: new_empty_frame()?,
+        })
+    }
+
+    fn on_start(&mut self, e: &BytesStart) -> Result<(), Box<dyn Error>> {
+        match e.name().as_ref() {
+            "Worksheet" => {
+                if attribute(e, "ss:Name")?.as_deref() == Some(Sheet::Journal.name()) {
+                    self.in_sheet = true;
+                }
+            }
+            "Cell" => {
+                if let Some(index) = attribute(e, "ss:Index")? {
+                    self.index = Some(index.parse::<u32>()?);
+                    self.in_cell = self.in_sheet;
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn on_end(&mut self, e: &BytesEnd) -> Result<(), Box<dyn Error>> {
+        match e.name().as_ref() {
+            "Worksheet" => {
+                self.cell_value.clear();
+                self.in_sheet = false;
+                self.in_cell = false;
+                self.row.clear();
+            }
+            "Cell" if self.in_cell => {
+                if let Some(i) = self.index {
+                    self.row.insert(i, self.cell_value.clone());
+                }
+                self.in_cell = false;
+            }
+            "Row" if self.in_sheet => self.end_row()?,
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn on_text(&mut self, e: &BytesText) {
+        if self.in_sheet && self.in_cell {
+            self.cell_value = e.as_ref().into();
+        }
+    }
+
+    /// Adds the collected row to the journal if it is a posting, i.e. has a valid date
+    fn end_row(&mut self) -> Result<(), Box<dyn Error>> {
+        let mut take = |column: JournalColumn, default: &str| {
+            self.row
+                .remove(&(column as u32))
+                .unwrap_or_else(|| default.to_string())
+        };
+        let date = take(JournalColumn::Date, "1/1/2100");
+        let debit = take(JournalColumn::Debit, "debit missing");
+        let credit = take(JournalColumn::Credit, "credit missing");
+        let amount = take(JournalColumn::Amount, "0.0");
+        self.row.clear();
+        if is_iso_date(date.get(..10).unwrap_or(&date)) {
+            let posting = new_row(&date, &debit, &credit, &amount)?;
+            self.journal = self.journal.vstack(&posting)?;
+        }
+        Ok(())
+    }
+}
+
+/// The unescaped value of the attribute `key` of element `e`, if present
+fn attribute(e: &BytesStart, key: &str) -> Result<Option<String>, Box<dyn Error>> {
+    for attr in e.attributes().flatten() {
+        if attr.key.as_ref() == key {
+            return Ok(Some(unescape(attr.value.as_ref())?.into_owned()));
+        }
+    }
+    Ok(None)
+}
+
+/// Whether `value` is a date in the format `yyyy-mm-dd`
+fn is_iso_date(value: &str) -> bool {
+    value.len() == 10
+        && value.char_indices().all(|(i, c)| match i {
+            4 | 7 => c == '-',
+            _ => c.is_ascii_digit(),
+        })
 }
 
 /// calculates the first day to be ignored, e.g.
@@ -150,7 +151,6 @@ fn cut_off_date(last_valid_month: &str) -> String {
 
 fn new_row(
     date: &str,
-    description: String,
     debit: &str,
     credit: &str,
     amount: &str,
@@ -159,7 +159,6 @@ fn new_row(
     let amount_numeric: f64 = amount.parse().unwrap_or(0.0);
     new_row_with_vecs(
         vec![date_trunc.to_string()],
-        vec![description],
         vec![debit.into()],
         vec![credit.into()],
         vec![amount_numeric],
@@ -171,14 +170,12 @@ fn new_empty_frame() -> Result<DataFrame, Box<dyn Error>> {
         Vec::<String>::new(),
         Vec::<String>::new(),
         Vec::<String>::new(),
-        Vec::<String>::new(),
         Vec::<f64>::new(),
     )
 }
 
 fn new_row_with_vecs(
     date: Vec<String>,
-    description: Vec<String>,
     debit: Vec<String>,
     credit: Vec<String>,
     amount: Vec<f64>,
@@ -189,10 +186,6 @@ fn new_row_with_vecs(
             Column::new(
                 JournalColumn::Date.name().into(),
                 Series::new(JournalColumn::Date.name().into(), date),
-            ),
-            Column::new(
-                JournalColumn::Description.name().into(),
-                Series::new(JournalColumn::Description.name().into(), description),
             ),
             Column::new(
                 JournalColumn::Debit.name().into(),
@@ -211,19 +204,11 @@ fn new_row_with_vecs(
     Ok(df)
 }
 
-/// gets the balances and aggregates them on budget level
-fn aggregate_balances(
+/// Transforms the journal into balances for the relevant accounts up to and including the month specified.
+pub(crate) fn get_balances_from(
     journal: &DataFrame,
-    budget: Budget,
     month: &str,
 ) -> Result<DataFrame, Box<dyn Error>> {
-    let balances = get_balances_from(journal, month)?;
-    let aggregated = enrich_and_aggregate(&balances, budget, month)?;
-    Ok(aggregated)
-}
-
-/// Transforms the journal into balances for the relevant accounts up to and including the month specified.
-fn get_balances_from(journal: &DataFrame, month: &str) -> Result<DataFrame, Box<dyn Error>> {
     let debits = journal
         .clone()
         .lazy()
@@ -252,156 +237,6 @@ fn get_balances_from(journal: &DataFrame, month: &str) -> Result<DataFrame, Box<
     Ok(balances)
 }
 
-/// enriches the balances with budget
-fn enrich_and_aggregate(
-    balances: &DataFrame,
-    budget: Budget,
-    month: &str,
-) -> Result<DataFrame, Box<dyn Error>> {
-    let year = month.chars().take(4).collect::<String>();
-    let budget_alias = format!("Budget {year}");
-    let lom = get_last_of_month_nd(month)?;
-    let lom_formatted = lom.format("%-d.%-m.%y");
-    let month_alias = format!("1.1.-{lom_formatted}");
-    let budget = Arc::new(budget);
-    let b1 = budget.clone();
-    let b2 = budget.clone();
-    let b3 = budget.clone();
-    let b4 = budget;
-    let enriched = balances
-        .clone()
-        .lazy()
-        .with_column(
-            col("Account")
-                .map(
-                    move |a| get_name_of_post(&a, &b1),
-                    |_, field| Ok(Field::new(field.name().clone(), DataType::String)),
-                )
-                .alias("Group"),
-        )
-        .with_column(
-            col("Account")
-                .map(
-                    move |a| get_factor_of_post(&a, &b2),
-                    |_, field| Ok(Field::new(field.name().clone(), DataType::Int8)),
-                )
-                .alias("Factor"),
-        )
-        .with_column(
-            col("Account")
-                .map(
-                    move |a| get_sort_of_post(&a, &b3),
-                    |_, field| Ok(Field::new(field.name().clone(), DataType::Int8)),
-                )
-                .alias("Sort"),
-        )
-        .with_column(
-            col("Account")
-                .map(
-                    move |a| get_budget_of_post(&a, &b4, &year.clone()),
-                    |_, field| Ok(Field::new(field.name().clone(), DataType::Int64)),
-                )
-                .alias("Budget"),
-        )
-        .filter(
-            // Exceptional accounts that need not be included
-            col("Account").neq(lit("8900")),
-        )
-        .collect()?;
-
-    validate_all_accounts_are_in_budget(&enriched)?;
-
-    //    let x = budget
-    //        .join(
-    //            enriched.clone(),
-    //            [col("Group")],
-    //            [col("Account")],
-    //            JoinType::Left.into(),
-    //        )
-    //        .collect()?;
-
-    let aggregated = enriched
-        .clone()
-        .lazy()
-        .with_column((col("Balance").fill_null(lit(0.0)) * col("Factor")).alias("Net"))
-        .group_by(["Group", "Sort", "Budget", "Factor"])
-        .agg(&[col("Net").sum()])
-        .sort(["Sort"], SortMultipleOptions::default())
-        .select([
-            col("Group"),
-            col("Budget").alias(budget_alias),
-            col("Net").alias(month_alias),
-            ((col("Budget") - col("Net")) * col("Factor")).alias("Verbleibend"),
-        ])
-        .collect()?;
-    Ok(aggregated)
-}
-
-// validates the processed data does not contain any accounts that are not in the budget
-fn validate_all_accounts_are_in_budget(enriched: &DataFrame) -> Result<(), Box<dyn Error>> {
-    let unmatched = enriched
-        .clone()
-        .lazy()
-        .filter(col("Group").is_null())
-        .collect()?;
-    if unmatched.shape().0 > 0 {
-        let row_vec = unmatched.get_row(0).unwrap().0;
-        let account = row_vec.first().unwrap().clone();
-        println!("{unmatched:?}");
-        Err(format!("Account {account} is not considered in the budget definition").into())
-    } else {
-        Ok(())
-    }
-}
-
-/// Finds the descriptions of the budget post for given account
-fn get_name_of_post(col: &Column, budget: &Budget) -> PolarsResult<Column> {
-    let accounts = col.str()?;
-    Ok(accounts
-        .iter()
-        .map(|a| {
-            a.map(|a| budget.get_post_by_account(a).map(|p| p.name.clone()))
-                .or(None)?
-        })
-        .collect::<StringChunked>()
-        .into_column())
-}
-
-/// Finds the budget amount of the budget post for given account and year
-fn get_budget_of_post(col: &Column, budget: &Budget, year: &str) -> PolarsResult<Column> {
-    let accounts = col.str()?;
-    Ok(accounts
-        .iter()
-        .map(|a| a.map(|a| budget.get_budget_amount_by_account(a, year)))
-        .collect::<Float64Chunked>()
-        .into_column())
-}
-
-/// Finds the sort for the post for given account
-fn get_sort_of_post(col: &Column, budget: &Budget) -> PolarsResult<Column> {
-    get_int_from_post(col, budget, |p| p.sort)
-}
-
-/// Finds the factor for the post for given account
-fn get_factor_of_post(col: &Column, budget: &Budget) -> PolarsResult<Column> {
-    get_int_from_post(col, budget, |p| p.factor)
-}
-
-fn get_int_from_post<F>(col: &Column, budget: &Budget, int_extractor: F) -> PolarsResult<Column>
-where
-    F: Fn(&Post) -> i64 + Copy,
-{
-    let accounts = col.str()?;
-    Ok(accounts
-        .iter()
-        .map(|a| {
-            a.map(|a| budget.get_post_by_account(a).map(int_extractor))
-                .or(None)?
-        })
-        .collect::<Int64Chunked>()
-        .into_column())
-}
-
 /// The worksheets in the workbook
 #[derive(Debug, Clone, Copy)]
 enum Sheet {
@@ -426,7 +261,6 @@ impl Sheet {
 #[derive(Debug, Clone, Copy)]
 enum JournalColumn {
     Date = 8,
-    Description = 20,
     Debit = 22,
     Credit = 24,
     Amount = 29,
@@ -436,7 +270,6 @@ impl JournalColumn {
     fn name(self) -> &'static str {
         match self {
             JournalColumn::Date => "Date",
-            JournalColumn::Description => "Description",
             JournalColumn::Debit => "Debit",
             JournalColumn::Credit => "Credit",
             JournalColumn::Amount => "Amount",
@@ -444,125 +277,54 @@ impl JournalColumn {
     }
 }
 
-#[derive(Deserialize, Debug, Clone)]
-pub struct Budget {
-    #[serde(rename = "name")]
-    _name: String,
-    #[serde(rename = "post_groups")]
-    _post_groups: HashMap<String, PostGroup>,
-    posts: HashMap<String, Post>,
-    years: HashMap<String, Year>,
-}
-
-#[derive(Deserialize, Debug, Clone)]
-struct PostGroup {
-    #[serde(rename = "name")]
-    _name: String,
-    #[serde(rename = "posts")]
-    _posts: Vec<String>,
-}
-
-#[derive(Deserialize, Debug, Clone)]
-struct Post {
-    pub name: String,
-    account_codes: Vec<String>,
-    sort: i64,
-    factor: i64,
-}
-
-#[derive(Deserialize, Debug, Clone)]
-struct Year {
-    amounts: HashMap<String, f64>,
-}
-
-impl Budget {
-    /// Get the post by account code
-    fn get_post_by_account(&self, account: &str) -> Option<&Post> {
-        self.posts
-            .values()
-            .find(|p| p.account_codes.contains(&account.to_string()))
-    }
-
-    fn get_post_key_by_account(&self, account: &str) -> Option<String> {
-        self.posts
-            .iter()
-            .find(|(_, p)| p.account_codes.contains(&account.to_string()))
-            .map(|(k, _)| k.clone())
-    }
-
-    /// get the amount for the given budget account and year
-    fn get_budget_amount_by_account(&self, account: &str, year: &str) -> f64 {
-        let post_key_option = self.get_post_key_by_account(account);
-        if let Some(post_key) = post_key_option {
-            let x = self.years.get(year);
-            x.and_then(|y| y.amounts.get(&post_key))
-                .copied()
-                .unwrap_or(-0.0)
-        } else {
-            -0.0
-        }
-    }
-
-    /// returns the first account per post
-    fn get_first_account_per_post(&self) -> Vec<String> {
-        self.posts
-            .values()
-            .filter_map(|post| post.account_codes.first())
-            .cloned()
-            .collect()
-    }
-}
-
-pub fn read_budget_config(budget_config_file: &Path) -> Result<Budget, Box<dyn Error>> {
-    let toml_str = fs::read_to_string(budget_config_file)?;
-    let budget: Budget = toml::from_str(&toml_str)?;
-    Ok(budget)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        test_fixtures::{aggregated_df_01_202505, aggregated_df_01_202507, journal_df_01},
-        test_utils::assert_dataframe,
-    };
     use rstest::rstest;
-    use std::path::PathBuf;
 
-    fn read_budget_from_samples() -> Budget {
-        let file_path = "samples/budget.toml".to_string();
-        let config_file = &PathBuf::from(file_path);
-        let budget = read_budget_config(config_file);
-        let Ok(budget) = budget else {
-            panic!("Invalid budget: {budget:#?}");
-        };
-        budget
+    fn cell(index: u32, value: &str) -> String {
+        format!(r#"<Cell ss:Index="{index}"><Data ss:Type="String">{value}</Data></Cell>"#)
     }
 
-    #[rstest]
-    fn can_read_from_sample_config_file() {
-        let budget = read_budget_from_samples();
-        let Some(post) = budget.get_post_by_account("30100") else {
-            panic!("Account 30100 not found in budget");
-        };
-        assert_eq!("Ertrag Restauration", post.name);
+    fn row(cells: &[(u32, &str)]) -> String {
+        let cells: String = cells.iter().map(|(i, v)| cell(*i, v)).collect();
+        format!("<Row>{cells}</Row>")
     }
 
-    #[rstest]
-    fn can_run_closing() {
-        let budget = read_budget_from_samples();
+    #[test]
+    fn read_xml_extracts_the_postings_of_the_journal_sheet_without_description() {
+        let posting = [
+            (8, "2026-01-05T00:00:00.000"),
+            (20, "Kaffee und Kuchen"),
+            (22, "10000"),
+            (24, "30100"),
+            (29, "12.5"),
+        ];
+        let xml = format!(
+            r#"<?xml version="1.0"?>
+<Workbook xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+<Worksheet ss:Name="Accounts"><Table>{}</Table></Worksheet>
+<Worksheet ss:Name="Journal"><Table>{}{}{}</Table></Worksheet>
+</Workbook>"#,
+            row(&posting),
+            row(&[(8, "Datum"), (20, "Beschreibung")]),
+            row(&posting),
+            row(&[(8, "2026-02-01")]),
+        );
+        let path = std::env::temp_dir().join(format!("lola_journal_{}.xls", std::process::id()));
+        std::fs::write(&path, xml).expect("can write the journal");
 
-        let data = "samples/konten_202412_20250128132200.xls".to_string();
-        let data_file = &PathBuf::from(data);
-        let _result = do_closing_xml(data_file, budget, "202410")
-            .expect("Unable to process sample data file.");
-    }
+        let actual = read_xml(&path).expect("can read the journal");
 
-    #[rstest]
-    fn can_get_dummy_posts() {
-        let budget = read_budget_from_samples();
-        let accounts = budget.get_first_account_per_post();
-        assert_ne!(accounts.len(), 0);
+        std::fs::remove_file(&path).expect("can remove the journal");
+        let expected = df!(
+            "Date" => ["2026-01-05", "2026-02-01"],
+            "Debit" => ["10000", "debit missing"],
+            "Credit" => ["30100", "credit missing"],
+            "Amount" => [12.5, 0.0],
+        )
+        .expect("valid expected journal");
+        assert!(actual.equals_missing(&expected), "{actual}");
     }
 
     #[rstest]
@@ -572,27 +334,5 @@ mod tests {
     fn test_cut_off_date(#[case] month: &str, #[case] expected: &str) {
         let actual = cut_off_date(month);
         assert_eq!(actual, expected);
-    }
-
-    #[rstest]
-    fn test_aggregate_balances_by_202505(
-        journal_df_01: DataFrame,
-        aggregated_df_01_202505: DataFrame,
-    ) {
-        test_aggregate_balances_by("202505", &journal_df_01, &aggregated_df_01_202505);
-    }
-
-    #[rstest]
-    fn test_aggregate_balances_by_202507(
-        journal_df_01: DataFrame,
-        aggregated_df_01_202507: DataFrame,
-    ) {
-        test_aggregate_balances_by("202507", &journal_df_01, &aggregated_df_01_202507);
-    }
-
-    fn test_aggregate_balances_by(month: &str, journal: &DataFrame, expected: &DataFrame) {
-        let budget = read_budget_from_samples();
-        let actual = aggregate_balances(journal, budget, month).expect("can aggregate balances");
-        assert_dataframe(&actual, expected);
     }
 }

@@ -9,12 +9,16 @@ use clap::{Parser, Subcommand};
 
 use crate::close::close;
 
+mod budget;
 mod close;
+mod pdf;
+mod report;
+mod report_log;
+mod xlsx;
+mod ytd;
 
 #[cfg(test)]
 mod test_fixtures;
-#[cfg(test)]
-mod test_utils;
 
 #[derive(Parser)]
 #[command(author, version, about, long_about = None)]
