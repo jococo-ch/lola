@@ -133,7 +133,7 @@ fn write_footer_row(
 ) {
     sheet.text(row, 0, footer);
     let last_post_row = row - 1;
-    for col in 1..remaining_col(ytd) {
+    for col in 1..=remaining_col(ytd) {
         let expr = format!(
             "=SUM({}:{})",
             cell_ref(first_post_row, col),
