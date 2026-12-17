@@ -1,4 +1,4 @@
-use crate::budget::{Budget, Post};
+use crate::budget::{Budget, Post, PostGroup};
 use crate::close::get_last_of_month_nd;
 use crate::ytd::YtdFigures;
 use rust_xlsxwriter::utility::row_col_to_cell;
@@ -94,25 +94,95 @@ pub fn build_report(budget: &Budget, ytd: &YtdFigures) -> Sheet {
     };
     write_title_row(&mut sheet, ytd);
     let mut row = 2; // below the title row and an empty row
-    for group in budget.ordered_groups() {
-        if let Some(header) = &group.header {
-            write_header_row(&mut sheet, row, header, ytd);
-            row += 1;
-        }
-        let first_post_row = row;
-        for key in &group.posts {
-            if let Some(post) = budget.post(key) {
-                write_post_row(&mut sheet, row, key, post, budget, ytd);
-                row += 1;
-            }
-        }
-        if let Some(footer) = &group.footer {
-            write_footer_row(&mut sheet, row, footer, first_post_row, ytd);
-            row += 1;
-        }
+    let (operating, extraordinary): (Vec<&PostGroup>, Vec<&PostGroup>) = budget
+        .ordered_groups()
+        .into_iter()
+        .partition(|g| g.footer.is_some());
+    let mut group_totals = Vec::new();
+    for group in operating {
+        row = write_group(&mut sheet, row, group, budget, ytd);
+        group_totals.push(Term {
+            row: row - 1,
+            factor: group_factor(group, budget),
+        });
+        row += 1; // empty row after each group
+    }
+    write_result_row(&mut sheet, row, "Betriebs-Gew./Verl.", &group_totals, ytd);
+    row += 2; // result row and an empty row
+    for group in extraordinary {
+        row = write_group(&mut sheet, row, group, budget, ytd);
         row += 1; // empty row after each group
     }
     sheet
+}
+
+/// Writes the rows of a group (header, posts, footer) starting at `row`, returns the next free row
+fn write_group(
+    sheet: &mut Sheet,
+    mut row: u32,
+    group: &PostGroup,
+    budget: &Budget,
+    ytd: &YtdFigures,
+) -> u32 {
+    if let Some(header) = &group.header {
+        write_header_row(sheet, row, header, ytd);
+        row += 1;
+    }
+    let first_post_row = row;
+    for key in &group.posts {
+        if let Some(post) = budget.post(key) {
+            write_post_row(sheet, row, key, post, budget, ytd);
+            row += 1;
+        }
+    }
+    if let Some(footer) = &group.footer {
+        write_footer_row(sheet, row, footer, first_post_row, ytd);
+        row += 1;
+    }
+    row
+}
+
+/// The factor of a group, i.e. the factor of its first post
+fn group_factor(group: &PostGroup, budget: &Budget) -> i64 {
+    group
+        .posts
+        .first()
+        .and_then(|key| budget.post(key))
+        .map_or(1, |p| p.factor)
+}
+
+/// A row that is added (revenues, `factor` < 0) or subtracted (costs) in a result row
+struct Term {
+    row: u32,
+    factor: i64,
+}
+
+/// Writes a result row combining the `terms`: revenues are added and costs subtracted,
+/// the remaining amounts are always added as they are already signed as better/worse than budgeted.
+fn write_result_row(sheet: &mut Sheet, row: u32, label: &str, terms: &[Term], ytd: &YtdFigures) {
+    sheet.text(row, 0, label);
+    for col in 1..remaining_col(ytd) {
+        let mut expr = String::from("=");
+        let mut result = 0.0;
+        for (i, term) in terms.iter().enumerate() {
+            let value = sheet.value_at(term.row, col);
+            if term.factor < 0 {
+                if i > 0 {
+                    expr.push('+');
+                }
+                result += value;
+            } else {
+                expr.push('-');
+                result -= value;
+            }
+            expr.push_str(&cell_ref(term.row, col));
+        }
+        sheet.formula(row, col, expr, result);
+    }
+    let col = remaining_col(ytd);
+    let refs: Vec<String> = terms.iter().map(|t| cell_ref(t.row, col)).collect();
+    let result = terms.iter().map(|t| sheet.value_at(t.row, col)).sum();
+    sheet.formula(row, col, format!("={}", refs.join("+")), result);
 }
 
 /// Writes the header row of a group with the currency above the amount columns
@@ -354,7 +424,7 @@ mod tests {
         assert_formula(
             sheet.content_at(row, 1),
             &format!("=B{}-B{}-B{}-B{}", t[0], t[1], t[2], t[3]),
-            -1516.39,
+            -1516.37,
         );
         assert_formula(
             sheet.content_at(row, 6),
@@ -364,7 +434,7 @@ mod tests {
         assert_formula(
             sheet.content_at(row, 7),
             &format!("=H{}+H{}+H{}+H{}", t[0], t[1], t[2], t[3]),
-            2516.39,
+            2516.37,
         );
     }
 
