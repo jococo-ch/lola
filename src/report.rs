@@ -58,7 +58,6 @@ pub struct Sheet {
     pub row_kinds: Vec<RowKind>,
 }
 
-#[cfg(test)]
 impl Sheet {
     /// The content of the cell at `row` and `col`, if any
     pub fn content_at(&self, row: u32, col: u16) -> Option<&Content> {

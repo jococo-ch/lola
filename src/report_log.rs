@@ -1,11 +1,37 @@
 //! German log messages about the written budget ytd report.
 
-use crate::report::Sheet;
+use crate::report::{ColKind, Content, Sheet};
 use std::path::Path;
 
 /// German message stating that the report `sheet` was written to `path`, naming its months.
-pub fn written_message(_path: &Path, _sheet: &Sheet) -> String {
-    String::new()
+pub fn written_message(path: &Path, sheet: &Sheet) -> String {
+    let titles = month_titles(sheet);
+    let months = match titles.as_slice() {
+        [] => String::new(),
+        [single] => format!(" mit 1 Monat ({single})"),
+        [first, .., last] => format!(" mit {} Monaten ({first} bis {last})", titles.len()),
+    };
+    format!(
+        "Bericht «LoLa_BudgetYTD» nach {} geschrieben, Blatt «{}»{months}.",
+        path.display(),
+        sheet.name
+    )
+}
+
+/// The titles of the month columns, e.g. `1.1.-31.1.25`
+fn month_titles(sheet: &Sheet) -> Vec<String> {
+    sheet
+        .col_kinds
+        .iter()
+        .enumerate()
+        .filter(|(_, kind)| **kind == ColKind::Month)
+        .filter_map(
+            |(col, _)| match sheet.content_at(0, u16::try_from(col).ok()?) {
+                Some(Content::Text(title)) => Some(title.clone()),
+                _ => None,
+            },
+        )
+        .collect()
 }
 
 /// Formats `amount` with two decimals and apostrophes as thousands separators, e.g. `19'255.36`
