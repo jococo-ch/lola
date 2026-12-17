@@ -198,6 +198,36 @@ mod tests {
         );
     }
 
+    fn assert_formula(actual: Option<&Content>, expected_expr: &str, expected_result: f64) {
+        let Some(Content::Formula { expr, result }) = actual else {
+            panic!("expected formula {expected_expr}, but was {actual:?}");
+        };
+        assert_eq!(expr, expected_expr);
+        assert!(
+            (result - expected_result).abs() < 1e-9,
+            "result of {expr}: expected {expected_result}, but was {result}"
+        );
+    }
+
+    #[rstest]
+    fn group_footer_row_sums_budget_and_months_of_the_group(journal_df_01: DataFrame) {
+        let sheet = report_for(&journal_df_01, "202505");
+        let first = sheet.row_of("Ertrag Restauration").expect("first post") + 1;
+        let last = sheet.row_of("Subventionen").expect("last post") + 1;
+        let row = sheet.row_of("Total Ertrag").expect("footer row");
+        assert_eq!(row, last, "footer row follows the last post");
+        assert_formula(
+            sheet.content_at(row, 1),
+            &format!("=SUM(B{first}:B{last})"),
+            1501.08,
+        );
+        assert_formula(
+            sheet.content_at(row, 6),
+            &format!("=SUM(G{first}:G{last})"),
+            1000.0,
+        );
+    }
+
     #[rstest]
     fn budget_cell_is_empty_when_there_is_no_budget(journal_df_01: DataFrame) {
         // the sample budget has no amounts for 2023
