@@ -49,4 +49,17 @@ mod tests {
         let expected = HashMap::from([("E30".to_string(), 1200.0), ("E360".to_string(), -200.0)]);
         assert_eq!(actual, expected);
     }
+
+    #[rstest]
+    fn ytd_figures_contain_every_month_up_to_the_closing_month(journal_df_01: DataFrame) {
+        let budget = read_budget_from_samples();
+        let ytd = YtdFigures::compute(&journal_df_01, &budget, "202507").expect("can compute ytd");
+        assert_eq!(ytd.year, "2025");
+        assert_eq!(ytd.months, 7);
+        assert_eq!(ytd.value("E30", 1), 1000.0);
+        assert_eq!(ytd.value("E30", 5), 1200.0);
+        assert_eq!(ytd.value("E30", 7), 1100.0);
+        assert_eq!(ytd.value("E31", 5), 0.0);
+        assert_eq!(ytd.value("E31", 7), 100.0);
+    }
 }
