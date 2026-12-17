@@ -54,7 +54,7 @@ impl JournalParser {
     fn on_start(&mut self, e: &BytesStart) -> Result<(), Box<dyn Error>> {
         match e.name().as_ref() {
             "Worksheet" => {
-                if attribute(e, "ss:Name")?.as_deref() == Some(Sheet::Journal.name()) {
+                if attribute(e, "ss:Name")?.as_deref() == Some(JOURNAL_SHEET) {
                     self.in_sheet = true;
                 }
             }
@@ -237,25 +237,8 @@ pub(crate) fn get_balances_from(
     Ok(balances)
 }
 
-/// The worksheets in the workbook
-#[derive(Debug, Clone, Copy)]
-enum Sheet {
-    _Accounts = 0,
-    _Totals = 1,
-    Journal = 2,
-    _FileInfo = 3,
-}
-
-impl Sheet {
-    fn name(self) -> &'static str {
-        match self {
-            Sheet::_Accounts => "Accounts",
-            Sheet::_Totals => "Totals",
-            Sheet::Journal => "Journal",
-            Sheet::_FileInfo => "FileInfo",
-        }
-    }
-}
+/// The name of the worksheet with the postings
+const JOURNAL_SHEET: &str = "Journal";
 
 /// The columns in the worksheet Journal, index is one-based
 #[derive(Debug, Clone, Copy)]
