@@ -10,6 +10,8 @@ const AMOUNT_WIDTH: f64 = 14.0;
 
 /// Page margins of 1 cm, in inches as expected by Excel
 const MARGIN_INCHES: f64 = 1.0 / 2.54;
+/// Top margin of 1.7 cm, leaving room for the header printed within the header margin of 1 cm
+const TOP_MARGIN_INCHES: f64 = 1.7 / 2.54;
 
 /// Paper size index of A4
 const PAPER_A4: u8 = 9;
@@ -43,7 +45,7 @@ fn set_up_page(worksheet: &mut Worksheet, sheet: &Sheet) -> Result<(), Box<dyn E
         .set_margins(
             MARGIN_INCHES,
             MARGIN_INCHES,
-            MARGIN_INCHES,
+            TOP_MARGIN_INCHES,
             MARGIN_INCHES,
             MARGIN_INCHES,
             MARGIN_INCHES,
