@@ -11,8 +11,8 @@ repository = "https://github.com/jococo-ch/lola"
 [dependencies]
 clap = { version = "4.6", features = ["derive"] }
 serde = { version = "1.0", features = ["derive"] }
-chrono= { version = "0.4", features = ["serde"] }
-quick-xml = { version = "0.42", features = ["serde"] }
+chrono = "0.4"
+quick-xml = "0.42"
 toml = "1.1"
 rust_xlsxwriter = "0.105"
 
@@ -20,8 +20,8 @@ rust_xlsxwriter = "0.105"
 version = "0.55"
 features = [
     "lazy",
+    "regex",
     "strings",
-    "timezones" # required by polars-0.52.0 bug: TZ_AWARE_TZ not feature-gated
 ]
 
 [dev-dependencies]
