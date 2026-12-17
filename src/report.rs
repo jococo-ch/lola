@@ -1,4 +1,4 @@
-use crate::budget::Budget;
+use crate::budget::{Budget, Post};
 use crate::close::get_last_of_month_nd;
 use crate::ytd::YtdFigures;
 use rust_xlsxwriter::utility::row_col_to_cell;
@@ -102,7 +102,7 @@ pub fn build_report(budget: &Budget, ytd: &YtdFigures) -> Sheet {
         let first_post_row = row;
         for key in &group.posts {
             if let Some(post) = budget.post(key) {
-                write_post_row(&mut sheet, row, key, &post.name, budget, ytd);
+                write_post_row(&mut sheet, row, key, post, budget, ytd);
                 row += 1;
             }
         }
@@ -151,11 +151,11 @@ fn write_post_row(
     sheet: &mut Sheet,
     row: u32,
     key: &str,
-    name: &str,
+    post: &Post,
     budget: &Budget,
     ytd: &YtdFigures,
 ) {
-    sheet.text(row, 0, name);
+    sheet.text(row, 0, &post.name);
     let amount = budget.amount(key, &ytd.year);
     if amount != 0.0 {
         sheet.number(row, 1, amount);
@@ -163,6 +163,23 @@ fn write_post_row(
     for month in 1..=ytd.months {
         sheet.number(row, month_col(month), ytd.value(key, month));
     }
+    write_remaining(sheet, row, post.factor, ytd);
+}
+
+/// Writes the remaining amount of a post: positive values are better than budgeted,
+/// i.e. latest month minus budget for revenues (`factor` < 0) and budget minus latest month for costs.
+fn write_remaining(sheet: &mut Sheet, row: u32, factor: i64, ytd: &YtdFigures) {
+    let latest_col = month_col(ytd.months);
+    let budget_ref = cell_ref(row, 1);
+    let latest_ref = cell_ref(row, latest_col);
+    let budget = sheet.value_at(row, 1);
+    let latest = sheet.value_at(row, latest_col);
+    let (expr, result) = if factor < 0 {
+        (format!("={latest_ref}-{budget_ref}"), latest - budget)
+    } else {
+        (format!("={budget_ref}-{latest_ref}"), budget - latest)
+    };
+    sheet.formula(row, remaining_col(ytd), expr, result);
 }
 
 /// Writes the column titles: budget, one column per month and the remaining column
