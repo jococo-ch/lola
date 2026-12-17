@@ -5,8 +5,21 @@ use std::process::Command;
 
 /// The command converting `xlsx` to PDF with `program` (LibreOffice), using the separate user
 /// profile `profile_dir`, so the conversion also works while LibreOffice is running.
-fn pdf_command(program: &str, _xlsx: &Path, _profile_dir: &Path) -> Command {
-    Command::new(program)
+fn pdf_command(program: &str, xlsx: &Path, profile_dir: &Path) -> Command {
+    let out_dir = match xlsx.parent() {
+        Some(dir) if !dir.as_os_str().is_empty() => dir,
+        _ => Path::new("."),
+    };
+    let mut command = Command::new(program);
+    command
+        .arg(format!(
+            "-env:UserInstallation=file://{}",
+            profile_dir.display()
+        ))
+        .args(["--headless", "--convert-to", "pdf", "--outdir"])
+        .arg(out_dir)
+        .arg(xlsx);
+    command
 }
 
 #[cfg(test)]
