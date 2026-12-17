@@ -187,6 +187,51 @@ mod tests {
         );
     }
 
+    /// A small sheet with two rows and the columns label, budget, one month and remaining
+    fn small_sheet() -> Sheet {
+        Sheet {
+            name: "2025 Total".to_string(),
+            cells: vec![cell(1, 0, Content::Text("Ertrag Restauration".to_string()))],
+            col_kinds: vec![
+                ColKind::Label,
+                ColKind::Budget,
+                ColKind::Month,
+                ColKind::Remaining,
+            ],
+            row_kinds: vec![RowKind::Title, RowKind::Post],
+        }
+    }
+
+    /// Writes `sheet` to a temporary file and returns the given parts of the xlsx file
+    fn written_parts(sheet: &Sheet, parts: &[&str]) -> Vec<String> {
+        let path = std::env::temp_dir().join(format!(
+            "lola_xlsx_{}_{}.xlsx",
+            std::process::id(),
+            parts.join("_").replace('/', "_")
+        ));
+        write(sheet, &path).expect("can write the sheet");
+        let xml = parts.iter().map(|p| xml_part(&path, p)).collect();
+        std::fs::remove_file(&path).expect("can remove the written file");
+        xml
+    }
+
+    #[test]
+    fn freezes_title_row_and_label_column_and_sets_column_widths() {
+        let parts = written_parts(&small_sheet(), &["xl/worksheets/sheet1.xml"]);
+        let worksheet = &parts[0];
+        assert!(
+            worksheet.contains(r#"<pane xSplit="1" ySplit="1" topLeftCell="B2""#),
+            "frozen panes: {worksheet}"
+        );
+        assert!(
+            worksheet.contains(r#"<col min="1" max="1" width="30.7109375" customWidth="1"/>"#),
+            "label column width: {worksheet}"
+        );
+        assert!(
+            worksheet.contains(r#"<col min="2" max="4" width="14.7109375" customWidth="1"/>"#),
+            "amount column widths: {worksheet}"
+        );
+    }
     #[test]
     fn writes_texts_numbers_and_formulas_with_results() {
         let sheet = Sheet {
