@@ -3,14 +3,13 @@ use polars::prelude::*;
 use quick_xml::escape::unescape;
 use quick_xml::events::Event;
 use quick_xml::reader::Reader;
-use serde::Deserialize;
 use std::collections::HashMap;
 use std::error::Error;
-use std::fs;
 use std::fs::File;
 use std::io::BufReader;
 use std::path::Path;
 
+use crate::budget::{Budget, Post};
 use crate::close::as_dataframe;
 use crate::close::get_last_of_month_nd;
 
@@ -444,109 +443,16 @@ impl JournalColumn {
     }
 }
 
-#[derive(Deserialize, Debug, Clone)]
-pub struct Budget {
-    #[serde(rename = "name")]
-    _name: String,
-    #[serde(rename = "post_groups")]
-    _post_groups: HashMap<String, PostGroup>,
-    posts: HashMap<String, Post>,
-    years: HashMap<String, Year>,
-}
-
-#[derive(Deserialize, Debug, Clone)]
-struct PostGroup {
-    #[serde(rename = "name")]
-    _name: String,
-    #[serde(rename = "posts")]
-    _posts: Vec<String>,
-}
-
-#[derive(Deserialize, Debug, Clone)]
-struct Post {
-    pub name: String,
-    account_codes: Vec<String>,
-    sort: i64,
-    factor: i64,
-}
-
-#[derive(Deserialize, Debug, Clone)]
-struct Year {
-    amounts: HashMap<String, f64>,
-}
-
-impl Budget {
-    /// Get the post by account code
-    fn get_post_by_account(&self, account: &str) -> Option<&Post> {
-        self.posts
-            .values()
-            .find(|p| p.account_codes.contains(&account.to_string()))
-    }
-
-    fn get_post_key_by_account(&self, account: &str) -> Option<String> {
-        self.posts
-            .iter()
-            .find(|(_, p)| p.account_codes.contains(&account.to_string()))
-            .map(|(k, _)| k.clone())
-    }
-
-    /// get the amount for the given budget account and year
-    fn get_budget_amount_by_account(&self, account: &str, year: &str) -> f64 {
-        let post_key_option = self.get_post_key_by_account(account);
-        if let Some(post_key) = post_key_option {
-            let x = self.years.get(year);
-            x.and_then(|y| y.amounts.get(&post_key))
-                .copied()
-                .unwrap_or(-0.0)
-        } else {
-            -0.0
-        }
-    }
-
-    /// returns the first account per post
-    fn get_first_account_per_post(&self) -> Vec<String> {
-        self.posts
-            .values()
-            .filter_map(|post| post.account_codes.first())
-            .cloned()
-            .collect()
-    }
-}
-
-pub fn read_budget_config(budget_config_file: &Path) -> Result<Budget, Box<dyn Error>> {
-    let toml_str = fs::read_to_string(budget_config_file)?;
-    let budget: Budget = toml::from_str(&toml_str)?;
-    Ok(budget)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::budget::tests::read_budget_from_samples;
     use crate::{
         test_fixtures::{aggregated_df_01_202505, aggregated_df_01_202507, journal_df_01},
         test_utils::assert_dataframe,
     };
     use rstest::rstest;
     use std::path::PathBuf;
-
-    fn read_budget_from_samples() -> Budget {
-        let file_path = "samples/budget.toml".to_string();
-        let config_file = &PathBuf::from(file_path);
-        let budget = read_budget_config(config_file);
-        let Ok(budget) = budget else {
-            panic!("Invalid budget: {budget:#?}");
-        };
-        budget
-    }
-
-    #[rstest]
-    fn can_read_from_sample_config_file() {
-        let budget = read_budget_from_samples();
-        let Some(post) = budget.get_post_by_account("30100") else {
-            panic!("Account 30100 not found in budget");
-        };
-        assert_eq!("Ertrag Restauration", post.name);
-    }
 
     #[rstest]
     fn can_run_closing() {
@@ -556,13 +462,6 @@ mod tests {
         let data_file = &PathBuf::from(data);
         let _result = do_closing_xml(data_file, budget, "202410")
             .expect("Unable to process sample data file.");
-    }
-
-    #[rstest]
-    fn can_get_dummy_posts() {
-        let budget = read_budget_from_samples();
-        let accounts = budget.get_first_account_per_post();
-        assert_ne!(accounts.len(), 0);
     }
 
     #[rstest]

@@ -9,6 +9,7 @@ use clap::{Parser, Subcommand};
 
 use crate::close::close;
 
+mod budget;
 mod close;
 
 #[cfg(test)]
