@@ -49,6 +49,20 @@ impl Budget {
             .find(|p| p.account_codes.contains(&account.to_string()))
     }
 
+    /// Get the post by its key
+    pub fn post(&self, key: &str) -> Option<&Post> {
+        self.posts.get(key)
+    }
+
+    /// The budget amount of the post with `key` in `year` (0 if not defined)
+    pub fn amount(&self, key: &str, year: &str) -> f64 {
+        self.years
+            .get(year)
+            .and_then(|y| y.amounts.get(key))
+            .copied()
+            .unwrap_or(0.0)
+    }
+
     /// Get the post key and the post by account code
     pub fn get_post_entry_by_account(&self, account: &str) -> Option<(&String, &Post)> {
         self.posts

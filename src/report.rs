@@ -39,8 +39,11 @@ impl Sheet {
     }
 
     /// The row with the given label in the first column, if any
-    pub fn row_of(&self, _label: &str) -> Option<u32> {
-        None
+    pub fn row_of(&self, label: &str) -> Option<u32> {
+        self.cells
+            .iter()
+            .find(|c| c.col == 0 && c.content == Content::Text(label.to_string()))
+            .map(|c| c.row)
     }
 }
 
@@ -52,13 +55,46 @@ impl Sheet {
             content: Content::Text(value.to_string()),
         });
     }
+
+    fn number(&mut self, row: u32, col: u16, value: f64) {
+        self.cells.push(Cell {
+            row,
+            col,
+            content: Content::Number(value),
+        });
+    }
 }
 
 /// Builds the budget year-to-date report
-pub fn build_report(_budget: &Budget, ytd: &YtdFigures) -> Sheet {
+pub fn build_report(budget: &Budget, ytd: &YtdFigures) -> Sheet {
     let mut sheet = Sheet::default();
     write_title_row(&mut sheet, ytd);
+    let mut row = 1;
+    for group in budget.ordered_groups() {
+        for key in &group.posts {
+            if let Some(post) = budget.post(key) {
+                write_post_row(&mut sheet, row, key, &post.name, budget, ytd);
+                row += 1;
+            }
+        }
+    }
     sheet
+}
+
+/// Writes the row of a single post: name, budget and the ytd amount per month
+fn write_post_row(
+    sheet: &mut Sheet,
+    row: u32,
+    key: &str,
+    name: &str,
+    budget: &Budget,
+    ytd: &YtdFigures,
+) {
+    sheet.text(row, 0, name);
+    sheet.number(row, 1, budget.amount(key, &ytd.year));
+    for month in 1..=ytd.months {
+        sheet.number(row, month_col(month), ytd.value(key, month));
+    }
 }
 
 /// Writes the column titles: budget, one column per month and the remaining column
