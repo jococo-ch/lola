@@ -9,6 +9,7 @@ use crate::ytd::YtdFigures;
 
 use chrono::NaiveDate;
 use std::error::Error;
+use std::ffi::OsStr;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -37,12 +38,12 @@ pub fn close(
 fn month_of(accounts_file: &Path) -> Result<String, Box<dyn Error>> {
     let extension = accounts_file
         .extension()
-        .and_then(|e| e.to_str())
+        .and_then(OsStr::to_str)
         .ok_or("No valid file extension found")?;
     if extension != "xls" {
         return Err(format!("File extension {extension} is not supported.").into());
     }
-    let file_name = accounts_file.file_name().and_then(|f| f.to_str());
+    let file_name = accounts_file.file_name().and_then(OsStr::to_str);
     Ok(derive_month_from_accounts(file_name, extension)?)
 }
 
