@@ -70,7 +70,16 @@ pub fn ytd_for_month(
         let factor = f64::from(i32::try_from(post.factor)?);
         *ytd.entry(key.clone()).or_insert(0.0) += balance * factor;
     }
+    // the order of summing up varies, rounding makes the figures reproducible
+    for amount in ytd.values_mut() {
+        *amount = round_to_cents(*amount);
+    }
     Ok(ytd)
+}
+
+/// Rounds `amount` to cents
+fn round_to_cents(amount: f64) -> f64 {
+    (amount * 100.0).round() / 100.0
 }
 
 #[cfg(test)]
