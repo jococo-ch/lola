@@ -115,7 +115,7 @@ fn path_with_prefix(prefix: &str, month: &str, ts: &str) -> PathBuf {
 }
 
 /// return the last of the month from provided `month`
-fn get_last_of_month_nd(month: &str) -> Result<NaiveDate, Box<dyn Error>> {
+pub(crate) fn get_last_of_month_nd(month: &str) -> Result<NaiveDate, Box<dyn Error>> {
     let y: i32 = month.chars().take(4).collect::<String>().parse()?;
     let m: u32 = month.chars().skip(4).collect::<String>().parse()?;
     let (ny, nm) = if m == 12 { (y + 1, 1) } else { (y, m + 1) };

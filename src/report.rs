@@ -1,4 +1,5 @@
 use crate::budget::Budget;
+use crate::close::get_last_of_month_nd;
 use crate::ytd::YtdFigures;
 
 /// The content of a single cell
@@ -38,9 +39,50 @@ impl Sheet {
     }
 }
 
+impl Sheet {
+    fn text(&mut self, row: u32, col: u16, value: &str) {
+        self.cells.push(Cell {
+            row,
+            col,
+            content: Content::Text(value.to_string()),
+        });
+    }
+}
+
 /// Builds the budget year-to-date report
-pub fn build_report(_budget: &Budget, _ytd: &YtdFigures) -> Sheet {
-    Sheet::default()
+pub fn build_report(_budget: &Budget, ytd: &YtdFigures) -> Sheet {
+    let mut sheet = Sheet::default();
+    write_title_row(&mut sheet, ytd);
+    sheet
+}
+
+/// Writes the column titles: budget, one column per month and the remaining column
+fn write_title_row(sheet: &mut Sheet, ytd: &YtdFigures) {
+    let year = &ytd.year;
+    sheet.text(0, 1, &format!("Budget {year}"));
+    for month in 1..=ytd.months {
+        let col = month_col(month);
+        sheet.text(0, col, &month_title(year, month));
+    }
+    sheet.text(0, remaining_col(ytd), "Verbleibend");
+}
+
+/// The title of a month column, e.g. `1.1.-28.2.25`
+fn month_title(year: &str, month: u32) -> String {
+    let last_of_month = get_last_of_month_nd(&format!("{year}{month:02}"))
+        .map(|d| d.format("%-d.%-m.%y").to_string())
+        .unwrap_or_default();
+    format!("1.1.-{last_of_month}")
+}
+
+/// The column of the given month (1 = January)
+fn month_col(month: u32) -> u16 {
+    u16::try_from(month + 1).unwrap_or(u16::MAX)
+}
+
+/// The column of the remaining amount, right of the last month
+fn remaining_col(ytd: &YtdFigures) -> u16 {
+    month_col(ytd.months + 1)
 }
 
 #[cfg(test)]
