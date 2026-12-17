@@ -23,11 +23,22 @@ pub struct Cell {
     pub content: Content,
 }
 
+/// The kind of a column, determines its appearance
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColKind {
+    Label,
+    Budget,
+    Month,
+    Remaining,
+}
+
 /// The report as a plain model of cells, independent of the spreadsheet library
 #[derive(Debug, Default)]
 pub struct Sheet {
     pub name: String,
     pub cells: Vec<Cell>,
+    /// the kind of every column, index = column
+    pub col_kinds: Vec<ColKind>,
 }
 
 #[cfg(test)]

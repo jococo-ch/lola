@@ -25,7 +25,7 @@ pub fn write(sheet: &Sheet, path: &Path) -> Result<(), Box<dyn Error>> {
 #[allow(clippy::float_cmp)]
 mod tests {
     use super::*;
-    use crate::report::{Cell, Content};
+    use crate::report::{Cell, Content, Sheet};
     use calamine::{Data, Reader, Xlsx, open_workbook};
 
     fn cell(row: u32, col: u16, content: Content) -> Cell {
@@ -48,6 +48,7 @@ mod tests {
                     },
                 ),
             ],
+            ..Sheet::default()
         };
         let path = std::env::temp_dir().join(format!("lola_xlsx_{}.xlsx", std::process::id()));
 
