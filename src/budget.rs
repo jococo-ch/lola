@@ -201,6 +201,20 @@ account_codes = ["31000"]
         );
     }
 
+    #[test]
+    fn posts_of_a_group_with_footer_and_different_factors_are_invalid() {
+        let cost_post_e31 = POST_E31.replace("factor = -1", "factor = 1");
+        let toml = budget_toml(
+            "[post_groups.revenue]\nsort = 1\nname = \"Ertrag\"\nfooter = \"Total Ertrag\"\n\
+             posts = [\"E30\", \"E31\"]\n",
+            &format!("{POST_E30}{cost_post_e31}"),
+        );
+        assert_eq!(
+            validation_error(&toml),
+            "Posts of post group revenue must have the same factor as it has a footer"
+        );
+    }
+
     #[rstest]
     fn ordered_groups_follow_sort() {
         let budget = read_budget_from_samples();
