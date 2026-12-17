@@ -69,7 +69,20 @@ impl Budget {
     /// Parses and validates the budget configuration in TOML format
     pub fn from_toml(toml_str: &str) -> Result<Budget, Box<dyn Error>> {
         let budget: Budget = toml::from_str(toml_str)?;
+        budget.validate()?;
         Ok(budget)
+    }
+
+    /// Validates the consistency of post groups and posts
+    fn validate(&self) -> Result<(), String> {
+        for (group_key, group) in &self.post_groups {
+            if let Some(unknown) = group.posts.iter().find(|p| !self.posts.contains_key(*p)) {
+                return Err(format!(
+                    "Post group {group_key} refers to unknown post {unknown}"
+                ));
+            }
+        }
+        Ok(())
     }
 }
 
