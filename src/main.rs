@@ -12,6 +12,7 @@ use crate::close::close;
 mod budget;
 mod close;
 mod report;
+mod xlsx;
 mod ytd;
 
 #[cfg(test)]

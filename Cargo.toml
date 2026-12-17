@@ -27,6 +27,7 @@ features = [
 [dev-dependencies]
 pretty_assertions = "1.4"
 rstest = "0.29"
+calamine = "0.40"
 
 [profile.dev]
 opt-level=1
