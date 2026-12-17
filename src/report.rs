@@ -439,6 +439,36 @@ mod tests {
     }
 
     #[rstest]
+    fn net_result_row_adds_the_extraordinary_posts(journal_df_01: DataFrame) {
+        let sheet = report_for(&journal_df_01, "202505");
+        let t = excel_rows_of(
+            &sheet,
+            &[
+                "Betriebs-Gew./Verl.",
+                "Ausserord. Ertrag",
+                "Ausserord. Aufwand",
+            ],
+        );
+        let row = sheet.row_of("Rein-Gew./-Verlust").expect("net result row");
+        assert_eq!(row, t[2] + 1, "follows the last post and an empty row");
+        assert_formula(
+            sheet.content_at(row, 1),
+            &format!("=B{}+B{}-B{}", t[0], t[1], t[2]),
+            -1517.37,
+        );
+        assert_formula(
+            sheet.content_at(row, 6),
+            &format!("=G{}+G{}-G{}", t[0], t[1], t[2]),
+            1000.0,
+        );
+        assert_formula(
+            sheet.content_at(row, 7),
+            &format!("=H{}+H{}+H{}", t[0], t[1], t[2]),
+            2517.37,
+        );
+    }
+
+    #[rstest]
     fn title_and_groups_are_followed_by_an_empty_row(journal_df_01: DataFrame) {
         let sheet = report_for(&journal_df_01, "202502");
         assert_eq!(sheet.row_of("Ertrag"), Some(2));
