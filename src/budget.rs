@@ -65,10 +65,17 @@ impl Budget {
     }
 }
 
+impl Budget {
+    /// Parses and validates the budget configuration in TOML format
+    pub fn from_toml(toml_str: &str) -> Result<Budget, Box<dyn Error>> {
+        let budget: Budget = toml::from_str(toml_str)?;
+        Ok(budget)
+    }
+}
+
 pub fn read_budget_config(budget_config_file: &Path) -> Result<Budget, Box<dyn Error>> {
     let toml_str = fs::read_to_string(budget_config_file)?;
-    let budget: Budget = toml::from_str(&toml_str)?;
-    Ok(budget)
+    Budget::from_toml(&toml_str)
 }
 
 #[cfg(test)]
