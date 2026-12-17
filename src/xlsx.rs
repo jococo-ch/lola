@@ -141,6 +141,7 @@ mod tests {
     use rstest::rstest;
     use rust_xlsxwriter::{Color, Format};
     use std::io::Read;
+    use std::sync::atomic::{AtomicU32, Ordering};
 
     fn cell(row: u32, col: u16, content: Content) -> Cell {
         Cell { row, col, content }
@@ -244,11 +245,10 @@ mod tests {
 
     /// Writes `sheet` to a temporary file and returns the given parts of the xlsx file
     fn written_parts(sheet: &Sheet, parts: &[&str]) -> Vec<String> {
-        let path = std::env::temp_dir().join(format!(
-            "lola_xlsx_{}_{}.xlsx",
-            std::process::id(),
-            parts.join("_").replace('/', "_")
-        ));
+        // unique per call, as tests run in parallel
+        static COUNTER: AtomicU32 = AtomicU32::new(0);
+        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!("lola_xlsx_{}_{n}.xlsx", std::process::id()));
         write(sheet, &path).expect("can write the sheet");
         let xml = parts.iter().map(|p| xml_part(&path, p)).collect();
         std::fs::remove_file(&path).expect("can remove the written file");
