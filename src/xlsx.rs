@@ -1,5 +1,5 @@
 use crate::report::{ColKind, Content, RowKind, Sheet};
-use rust_xlsxwriter::{Format, Formula, Workbook};
+use rust_xlsxwriter::{Color, Format, Formula, Workbook};
 use std::error::Error;
 use std::path::Path;
 
@@ -22,8 +22,25 @@ pub fn write(sheet: &Sheet, path: &Path) -> Result<(), Box<dyn Error>> {
 }
 
 /// The format of a cell depending on the kind of its row and column
-fn cell_format(_row: RowKind, _col: ColKind) -> Format {
-    Format::new()
+fn cell_format(_row: RowKind, col: ColKind) -> Format {
+    let format = Format::new()
+        .set_font_name("Calibri")
+        .set_font_size(10)
+        .set_background_color(column_color(col));
+    match col {
+        ColKind::Label => format,
+        _ => format.set_num_format("#,##0.00"),
+    }
+}
+
+/// The background color of a column
+fn column_color(col: ColKind) -> Color {
+    match col {
+        ColKind::Label => Color::RGB(0x00B2_B2B2),
+        ColKind::Budget => Color::RGB(0x00B4_C7DC),
+        ColKind::Month => Color::RGB(0x00FF_FFD7),
+        ColKind::Remaining => Color::RGB(0x00AF_D095),
+    }
 }
 
 #[cfg(test)]
