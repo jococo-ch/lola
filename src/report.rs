@@ -3,6 +3,11 @@ use crate::close::get_last_of_month_nd;
 use crate::ytd::YtdFigures;
 use rust_xlsxwriter::utility::row_col_to_cell;
 
+/// Label of the operating result row
+pub const OPERATING_RESULT: &str = "Betriebs-Gew./Verl.";
+/// Label of the net result row
+pub const NET_RESULT: &str = "Rein-Gew./-Verlust";
+
 /// The content of a single cell
 #[derive(Debug, Clone, PartialEq)]
 pub enum Content {
@@ -110,7 +115,7 @@ impl Sheet {
     }
 
     /// The numeric value of a cell (the result for formulas), 0 for empty or text cells
-    fn value_at(&self, row: u32, col: u16) -> f64 {
+    pub fn value_at(&self, row: u32, col: u16) -> f64 {
         self.cells
             .iter()
             .find(|c| c.row == row && c.col == col)
@@ -147,7 +152,7 @@ pub fn build_report(budget: &Budget, ytd: &YtdFigures) -> Sheet {
     write_result_row(
         &mut sheet,
         row,
-        ("Betriebs-Gew./Verl.", RowKind::OperatingResult),
+        (OPERATING_RESULT, RowKind::OperatingResult),
         &group_totals,
         ytd,
     );
@@ -162,7 +167,7 @@ pub fn build_report(budget: &Budget, ytd: &YtdFigures) -> Sheet {
     write_result_row(
         &mut sheet,
         row,
-        ("Rein-Gew./-Verlust", RowKind::NetResult),
+        (NET_RESULT, RowKind::NetResult),
         &net_terms,
         ytd,
     );

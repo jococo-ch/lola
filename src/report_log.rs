@@ -1,6 +1,6 @@
 //! German log messages about the written budget ytd report.
 
-use crate::report::{ColKind, Content, Sheet};
+use crate::report::{ColKind, Content, NET_RESULT, OPERATING_RESULT, Sheet};
 use std::path::Path;
 
 /// German message stating that the report `sheet` was written to `path`, naming its months.
@@ -19,8 +19,28 @@ pub fn written_message(path: &Path, sheet: &Sheet) -> String {
 }
 
 /// German message with the operating and net result of the latest month.
-pub fn result_message(_sheet: &Sheet) -> String {
-    String::new()
+pub fn result_message(sheet: &Sheet) -> String {
+    let latest_col = sheet
+        .col_kinds
+        .iter()
+        .rposition(|kind| *kind == ColKind::Month)
+        .and_then(|col| u16::try_from(col).ok())
+        .unwrap_or_default();
+    let latest_title = match sheet.content_at(0, latest_col) {
+        Some(Content::Text(title)) => title.as_str(),
+        _ => "",
+    };
+    let value = |label: &str, col: u16| {
+        sheet
+            .row_of(label)
+            .map_or(0.0, |row| sheet.value_at(row, col))
+    };
+    format!(
+        "Stand {latest_title}: {OPERATING_RESULT} {} (Budget {}), {NET_RESULT} {}.",
+        format_amount(value(OPERATING_RESULT, latest_col)),
+        format_amount(value(OPERATING_RESULT, 1)),
+        format_amount(value(NET_RESULT, latest_col)),
+    )
 }
 
 /// The titles of the month columns, e.g. `1.1.-31.1.25`
