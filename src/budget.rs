@@ -8,8 +8,7 @@ use std::path::Path;
 pub struct Budget {
     #[serde(rename = "name")]
     _name: String,
-    #[serde(rename = "post_groups")]
-    _post_groups: HashMap<String, PostGroup>,
+    post_groups: HashMap<String, PostGroup>,
     posts: HashMap<String, Post>,
     years: HashMap<String, Year>,
 }
@@ -18,6 +17,7 @@ pub struct Budget {
 pub struct PostGroup {
     #[serde(rename = "name")]
     _name: String,
+    sort: i64,
     pub posts: Vec<String>,
 }
 
@@ -37,7 +37,9 @@ struct Year {
 impl Budget {
     /// The post groups in the order defined by their `sort` attribute
     pub fn ordered_groups(&self) -> Vec<&PostGroup> {
-        Vec::new()
+        let mut groups: Vec<&PostGroup> = self.post_groups.values().collect();
+        groups.sort_by_key(|g| g.sort);
+        groups
     }
 
     /// Get the post by account code
