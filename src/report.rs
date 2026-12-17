@@ -101,6 +101,7 @@ impl Sheet {
 pub fn build_report(budget: &Budget, ytd: &YtdFigures) -> Sheet {
     let mut sheet = Sheet {
         name: format!("{} Total", ytd.year),
+        col_kinds: col_kinds(ytd),
         ..Sheet::default()
     };
     write_title_row(&mut sheet, ytd);
@@ -130,6 +131,14 @@ pub fn build_report(budget: &Budget, ytd: &YtdFigures) -> Sheet {
     }
     write_result_row(&mut sheet, row, "Rein-Gew./-Verlust", &net_terms, ytd);
     sheet
+}
+
+/// The kinds of the columns: label, budget, one per month and remaining
+fn col_kinds(ytd: &YtdFigures) -> Vec<ColKind> {
+    let mut kinds = vec![ColKind::Label, ColKind::Budget];
+    kinds.extend((1..=ytd.months).map(|_| ColKind::Month));
+    kinds.push(ColKind::Remaining);
+    kinds
 }
 
 /// Writes the rows of a group (header, posts, footer) starting at `row`,
