@@ -95,7 +95,10 @@ fn write_post_row(
     ytd: &YtdFigures,
 ) {
     sheet.text(row, 0, name);
-    sheet.number(row, 1, budget.amount(key, &ytd.year));
+    let amount = budget.amount(key, &ytd.year);
+    if amount != 0.0 {
+        sheet.number(row, 1, amount);
+    }
     for month in 1..=ytd.months {
         sheet.number(row, month_col(month), ytd.value(key, month));
     }
