@@ -537,6 +537,25 @@ mod tests {
     }
 
     #[rstest]
+    fn rows_have_a_kind(journal_df_01: DataFrame) {
+        let sheet = report_for(&journal_df_01, "202502");
+        let kind_of = |label: &str| sheet.row_kinds[sheet.row_of(label).expect("row") as usize];
+        let footer = sheet.row_of("Total Ertrag").expect("footer row") as usize;
+        let net_result = sheet.row_of("Rein-Gew./-Verlust").expect("net result row") as usize;
+        assert_eq!(sheet.row_kinds[0], RowKind::Title);
+        assert_eq!(sheet.row_kinds[1], RowKind::Empty);
+        assert_eq!(kind_of("Ertrag"), RowKind::Header);
+        assert_eq!(kind_of("Ertrag Restauration"), RowKind::Post);
+        assert_eq!(kind_of("Subventionen"), RowKind::LastPost);
+        assert_eq!(kind_of("Total Ertrag"), RowKind::Total);
+        assert_eq!(sheet.row_kinds[footer + 1], RowKind::Empty);
+        assert_eq!(kind_of("Betriebs-Gew./Verl."), RowKind::OperatingResult);
+        assert_eq!(kind_of("Ausserord. Aufwand"), RowKind::Post);
+        assert_eq!(kind_of("Rein-Gew./-Verlust"), RowKind::NetResult);
+        assert_eq!(sheet.row_kinds.len(), net_result + 1);
+    }
+
+    #[rstest]
     fn sheet_is_named_after_the_year(journal_df_01: DataFrame) {
         let sheet = report_for(&journal_df_01, "202502");
         assert_eq!(sheet.name, "2025 Total");
