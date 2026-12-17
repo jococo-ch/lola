@@ -1,7 +1,7 @@
 use chrono::NaiveDate;
 use polars::prelude::*;
 use quick_xml::escape::unescape;
-use quick_xml::events::Event;
+use quick_xml::events::{BytesEnd, BytesStart, BytesText, Event};
 use quick_xml::reader::Reader;
 use std::collections::HashMap;
 use std::error::Error;
@@ -12,107 +12,127 @@ use std::path::Path;
 /// reads the Excel XML format, extracting columns from sheet Journal:
 /// Date, Description, Debit, Credit, Amount.
 pub(crate) fn read_xml(input_path: &Path) -> Result<DataFrame, Box<dyn Error>> {
-    let file = BufReader::new(File::open(input_path)?);
-    let mut reader = Reader::from_reader(file);
-
+    let mut reader = Reader::from_reader(BufReader::new(File::open(input_path)?));
     reader.config_mut().trim_text(true);
-
+    let mut parser = JournalParser::new()?;
     let mut buf = Vec::new();
-    let mut in_sheet = false;
-    let mut in_cell = false;
-    let mut cell_value = String::new();
-    let mut index: Option<u32> = None;
-    let mut row: HashMap<u32, String> = HashMap::new();
-    let mut df = new_empty_frame()?;
-
     loop {
-        match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(ref e)) => match e.name().as_ref() {
-                "Worksheet" => {
-                    for attr in e.attributes().flatten() {
-                        if attr.key.as_ref() == "ss:Name" {
-                            let raw_value = attr.value.as_ref();
-                            let unescaped_value = unescape(raw_value)?;
-                            if unescaped_value == Sheet::Journal.name() {
-                                in_sheet = true;
-                            }
-                        }
-                    }
-                }
-                "Cell" => {
-                    for attr in e.attributes().flatten() {
-                        if attr.key.as_ref() == "ss:Index" {
-                            let raw_value = attr.value.as_ref();
-                            let unescaped_value = unescape(raw_value)?;
-                            index = Some(unescaped_value.parse::<u32>()?);
-                            in_cell = in_sheet;
-                        }
-                    }
-                }
-                _ => {}
-            },
-            Ok(Event::End(ref e)) => match e.name().as_ref() {
-                "Worksheet" => {
-                    cell_value.clear();
-                    in_sheet = false;
-                    in_cell = false;
-                    row.clear();
-                }
-                "Cell" => {
-                    if in_cell {
-                        if let Some(i) = index {
-                            row.insert(i, cell_value.clone());
-                        }
-                        in_cell = false;
-                    }
-                }
-                "Row" if in_sheet => {
-                    let date_index = JournalColumn::Date as u32;
-                    let description_index = JournalColumn::Description as u32;
-                    let debit_index = JournalColumn::Debit as u32;
-                    let credit_index = JournalColumn::Credit as u32;
-                    let amount_index = JournalColumn::Amount as u32;
-                    let mut df_row = new_row(
-                        &row.remove(&date_index).unwrap_or("1/1/2100".into()),
-                        row.remove(&description_index)
-                            .unwrap_or("description missing".into()),
-                        &row.remove(&debit_index).unwrap_or("debit missing".into()),
-                        &row.remove(&credit_index).unwrap_or("credit missing".into()),
-                        &row.remove(&amount_index).unwrap_or("0.0".into()),
-                    )?;
-                    df_row = df_row.fill_null(FillNullStrategy::Zero)?;
-                    let filtered = df_row
-                        .clone()
-                        .lazy()
-                        .filter(
-                            col("Date").is_not_null().and(
-                                col("Date")
-                                    .str()
-                                    .contains(lit(r"^\d{4}-\d{2}-\d{2}$"), false),
-                            ),
-                        )
-                        .select([col("Date")])
-                        .collect()
-                        .unwrap();
-                    if filtered.shape().0 > 0 {
-                        df = df.vstack(&df_row)?;
-                    }
-                    row.clear();
-                }
-                _ => {}
-            },
-            Ok(Event::Text(e)) => {
-                if in_sheet && in_cell {
-                    cell_value = e.as_ref().into();
-                }
-            }
-            Ok(Event::Eof) => break,
-            Err(e) => return Err(Box::from(e)),
+        match reader.read_event_into(&mut buf)? {
+            Event::Start(ref e) => parser.on_start(e)?,
+            Event::End(ref e) => parser.on_end(e)?,
+            Event::Text(e) => parser.on_text(&e),
+            Event::Eof => break,
             _ => {}
         }
         buf.clear();
     }
-    Ok(df)
+    Ok(parser.journal)
+}
+
+/// The state while parsing the Excel XML file, collecting the postings of the sheet Journal
+struct JournalParser {
+    in_sheet: bool,
+    in_cell: bool,
+    cell_value: String,
+    index: Option<u32>,
+    row: HashMap<u32, String>,
+    journal: DataFrame,
+}
+
+impl JournalParser {
+    fn new() -> Result<Self, Box<dyn Error>> {
+        Ok(JournalParser {
+            in_sheet: false,
+            in_cell: false,
+            cell_value: String::new(),
+            index: None,
+            row: HashMap::new(),
+            journal: new_empty_frame()?,
+        })
+    }
+
+    fn on_start(&mut self, e: &BytesStart) -> Result<(), Box<dyn Error>> {
+        match e.name().as_ref() {
+            "Worksheet" => {
+                if attribute(e, "ss:Name")?.as_deref() == Some(Sheet::Journal.name()) {
+                    self.in_sheet = true;
+                }
+            }
+            "Cell" => {
+                if let Some(index) = attribute(e, "ss:Index")? {
+                    self.index = Some(index.parse::<u32>()?);
+                    self.in_cell = self.in_sheet;
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn on_end(&mut self, e: &BytesEnd) -> Result<(), Box<dyn Error>> {
+        match e.name().as_ref() {
+            "Worksheet" => {
+                self.cell_value.clear();
+                self.in_sheet = false;
+                self.in_cell = false;
+                self.row.clear();
+            }
+            "Cell" if self.in_cell => {
+                if let Some(i) = self.index {
+                    self.row.insert(i, self.cell_value.clone());
+                }
+                self.in_cell = false;
+            }
+            "Row" if self.in_sheet => self.end_row()?,
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn on_text(&mut self, e: &BytesText) {
+        if self.in_sheet && self.in_cell {
+            self.cell_value = e.as_ref().into();
+        }
+    }
+
+    /// Adds the collected row to the journal if it is a posting, i.e. has a valid date
+    fn end_row(&mut self) -> Result<(), Box<dyn Error>> {
+        let mut take = |column: JournalColumn, default: &str| {
+            self.row
+                .remove(&(column as u32))
+                .unwrap_or_else(|| default.to_string())
+        };
+        let date = take(JournalColumn::Date, "1/1/2100");
+        let description = take(JournalColumn::Description, "description missing");
+        let debit = take(JournalColumn::Debit, "debit missing");
+        let credit = take(JournalColumn::Credit, "credit missing");
+        let amount = take(JournalColumn::Amount, "0.0");
+        self.row.clear();
+        if is_iso_date(date.get(..10).unwrap_or(&date)) {
+            let posting = new_row(&date, description, &debit, &credit, &amount)?;
+            self.journal = self.journal.vstack(&posting)?;
+        }
+        Ok(())
+    }
+}
+
+/// The unescaped value of the attribute `key` of element `e`, if present
+fn attribute(e: &BytesStart, key: &str) -> Result<Option<String>, Box<dyn Error>> {
+    for attr in e.attributes().flatten() {
+        if attr.key.as_ref() == key {
+            return Ok(Some(unescape(attr.value.as_ref())?.into_owned()));
+        }
+    }
+    Ok(None)
+}
+
+/// Whether `value` is a date in the format `yyyy-mm-dd`
+fn is_iso_date(value: &str) -> bool {
+    value.len() == 10
+        && value.char_indices().all(|(i, c)| match i {
+            4 | 7 => c == '-',
+            _ => c.is_ascii_digit(),
+        })
 }
 
 /// calculates the first day to be ignored, e.g.
