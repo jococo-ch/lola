@@ -82,6 +82,19 @@ impl Budget {
                 ));
             }
         }
+        for post_key in self.posts.keys() {
+            let count = self
+                .post_groups
+                .values()
+                .flat_map(|g| &g.posts)
+                .filter(|p| *p == post_key)
+                .count();
+            if count != 1 {
+                return Err(format!(
+                    "Post {post_key} must be part of exactly one post group, but is part of {count}"
+                ));
+            }
+        }
         Ok(())
     }
 }
