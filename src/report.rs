@@ -67,7 +67,10 @@ impl Sheet {
 
 /// Builds the budget year-to-date report
 pub fn build_report(budget: &Budget, ytd: &YtdFigures) -> Sheet {
-    let mut sheet = Sheet::default();
+    let mut sheet = Sheet {
+        name: format!("{} Total", ytd.year),
+        ..Sheet::default()
+    };
     write_title_row(&mut sheet, ytd);
     let mut row = 1;
     for group in budget.ordered_groups() {
