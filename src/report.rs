@@ -75,6 +75,10 @@ pub fn build_report(budget: &Budget, ytd: &YtdFigures) -> Sheet {
     write_title_row(&mut sheet, ytd);
     let mut row = 1;
     for group in budget.ordered_groups() {
+        if let Some(header) = &group.header {
+            write_header_row(&mut sheet, row, header, ytd);
+            row += 1;
+        }
         for key in &group.posts {
             if let Some(post) = budget.post(key) {
                 write_post_row(&mut sheet, row, key, &post.name, budget, ytd);
@@ -83,6 +87,14 @@ pub fn build_report(budget: &Budget, ytd: &YtdFigures) -> Sheet {
         }
     }
     sheet
+}
+
+/// Writes the header row of a group with the currency above the amount columns
+fn write_header_row(sheet: &mut Sheet, row: u32, header: &str, ytd: &YtdFigures) {
+    sheet.text(row, 0, header);
+    for col in month_col(1)..=remaining_col(ytd) {
+        sheet.text(row, col, "CHF");
+    }
 }
 
 /// Writes the row of a single post: name, budget and the ytd amount per month

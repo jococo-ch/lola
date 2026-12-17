@@ -18,6 +18,7 @@ pub struct PostGroup {
     #[serde(rename = "name")]
     _name: String,
     sort: i64,
+    pub header: Option<String>,
     pub posts: Vec<String>,
 }
 
