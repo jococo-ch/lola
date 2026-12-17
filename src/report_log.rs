@@ -1,5 +1,13 @@
 //! German log messages about the written budget ytd report.
 
+use crate::report::Sheet;
+use std::path::Path;
+
+/// German message stating that the report `sheet` was written to `path`, naming its months.
+pub fn written_message(_path: &Path, _sheet: &Sheet) -> String {
+    String::new()
+}
+
 /// Formats `amount` with two decimals and apostrophes as thousands separators, e.g. `19'255.36`
 fn format_amount(amount: f64) -> String {
     let formatted = format!("{:.2}", amount.abs());
@@ -27,7 +35,6 @@ mod tests {
     use crate::test_fixtures::journal_df_01;
     use crate::ytd::YtdFigures;
     use rstest::rstest;
-    use std::path::Path;
 
     fn sample_report(month: &str) -> Sheet {
         let budget = read_budget_from_samples();
