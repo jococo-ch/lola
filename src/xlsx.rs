@@ -241,6 +241,32 @@ mod tests {
             "amount column widths: {worksheet}"
         );
     }
+
+    #[test]
+    fn prints_the_used_range_on_one_landscape_page_with_the_sheet_name_as_header() {
+        let parts = written_parts(
+            &small_sheet(),
+            &["xl/worksheets/sheet1.xml", "xl/workbook.xml"],
+        );
+        let (worksheet, workbook) = (&parts[0], &parts[1]);
+        assert!(
+            worksheet.contains(r#"<pageSetUpPr fitToPage="1"/>"#),
+            "fit to page: {worksheet}"
+        );
+        assert!(worksheet.contains(r#"paperSize="9""#), "A4: {worksheet}");
+        assert!(
+            worksheet.contains(r#"orientation="landscape""#),
+            "landscape: {worksheet}"
+        );
+        assert!(
+            worksheet.contains("<oddHeader>&amp;C&amp;A</oddHeader>"),
+            "header with sheet name: {worksheet}"
+        );
+        assert!(
+            workbook.contains("'2025 Total'!$A$1:$D$2</definedName>"),
+            "print area: {workbook}"
+        );
+    }
     #[test]
     fn writes_texts_numbers_and_formulas_with_results() {
         let sheet = Sheet {
