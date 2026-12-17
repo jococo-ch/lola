@@ -1,5 +1,5 @@
 use crate::report::{ColKind, Content, RowKind, Sheet};
-use rust_xlsxwriter::{Color, Format, FormatBorder, Formula, Workbook};
+use rust_xlsxwriter::{Color, Format, FormatAlign, FormatBorder, Formula, Workbook};
 use std::error::Error;
 use std::path::Path;
 
@@ -37,7 +37,13 @@ fn cell_format(row: RowKind, col: ColKind) -> Format {
         | (RowKind::OperatingResult, ColKind::Budget | ColKind::Month | ColKind::Remaining) => {
             format.set_bold().set_italic()
         }
-        (RowKind::OperatingResult | RowKind::NetResult, _) => format.set_bold(),
+        (RowKind::OperatingResult | RowKind::NetResult | RowKind::Header, ColKind::Label) => {
+            format.set_bold()
+        }
+        (RowKind::Title, ColKind::Label) => format,
+        (RowKind::Title, _) => format.set_bold().set_align(FormatAlign::Right),
+        (RowKind::Header, _) => format.set_bold().set_align(FormatAlign::Center),
+        (RowKind::NetResult, _) => format.set_bold(),
         _ => format,
     }
 }
@@ -59,7 +65,7 @@ mod tests {
     use crate::report::{Cell, ColKind, Content, RowKind, Sheet};
     use calamine::{Data, Reader, Xlsx, open_workbook};
     use rstest::rstest;
-    use rust_xlsxwriter::{Color, Format, FormatAlign};
+    use rust_xlsxwriter::{Color, Format};
 
     fn cell(row: u32, col: u16, content: Content) -> Cell {
         Cell { row, col, content }
