@@ -5,8 +5,27 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// Converts `xlsx` to PDF with `program`, returns the path of the PDF.
-fn export_pdf_with(_program: &str, _xlsx: &Path) -> Result<PathBuf, Box<dyn Error>> {
-    Ok(PathBuf::new())
+fn export_pdf_with(program: &str, xlsx: &Path) -> Result<PathBuf, Box<dyn Error>> {
+    let profile_dir =
+        std::env::temp_dir().join(format!("lola_soffice_profile_{}", std::process::id()));
+    let output = pdf_command(program, xlsx, &profile_dir).output();
+    // the profile is only needed for this conversion
+    _ = std::fs::remove_dir_all(&profile_dir);
+    let output = output.map_err(|e| format!("{program} konnte nicht gestartet werden: {e}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "{program} ist fehlgeschlagen ({}): {}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr).trim()
+        )
+        .into());
+    }
+    let pdf = xlsx.with_extension("pdf");
+    if pdf.exists() {
+        Ok(pdf)
+    } else {
+        Err(format!("{program} hat kein PDF {} erzeugt", pdf.display()).into())
+    }
 }
 
 /// The command converting `xlsx` to PDF with `program` (LibreOffice), using the separate user
