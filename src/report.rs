@@ -162,6 +162,12 @@ mod tests {
     }
 
     #[rstest]
+    fn sheet_is_named_after_the_year(journal_df_01: DataFrame) {
+        let sheet = report_for(&journal_df_01, "202502");
+        assert_eq!(sheet.name, "2025 Total");
+    }
+
+    #[rstest]
     fn post_row_has_name_budget_and_ytd_per_month(journal_df_01: DataFrame) {
         let sheet = report_for(&journal_df_01, "202505");
         let row = sheet.row_of("Ertrag Restauration").expect("row of post");
