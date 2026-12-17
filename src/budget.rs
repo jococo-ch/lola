@@ -145,6 +145,28 @@ account_codes = ["30100"]
         );
     }
 
+    const POST_E31: &str = r#"
+[posts.E31]
+name = "Ertrag Vermietungen"
+factor = -1
+account_codes = ["31000"]
+"#;
+
+    #[rstest]
+    #[case::in_no_group(
+        "[post_groups.revenue]\nsort = 1\nname = \"Ertrag\"\nposts = [\"E30\"]\n",
+        "Post E31 must be part of exactly one post group, but is part of 0"
+    )]
+    #[case::in_two_groups(
+        "[post_groups.revenue]\nsort = 1\nname = \"Ertrag\"\nposts = [\"E30\", \"E31\"]\n\
+         [post_groups.extra]\nsort = 2\nname = \"Extra\"\nposts = [\"E31\"]\n",
+        "Post E31 must be part of exactly one post group, but is part of 2"
+    )]
+    fn post_must_be_part_of_exactly_one_group(#[case] groups: &str, #[case] expected: &str) {
+        let toml = budget_toml(groups, &format!("{POST_E30}{POST_E31}"));
+        assert_eq!(validation_error(&toml), expected);
+    }
+
     #[rstest]
     fn ordered_groups_follow_sort() {
         let budget = read_budget_from_samples();
