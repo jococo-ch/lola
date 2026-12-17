@@ -94,6 +94,16 @@ mod tests {
         );
     }
 
+    #[test]
+    fn result_message_shows_operating_and_net_result_of_the_latest_month() {
+        let sheet = sample_report("202511");
+        assert_eq!(
+            result_message(&sheet),
+            "Stand 1.1.-30.11.25: Betriebs-Gew./Verl. 1'000.00 (Budget -1'516.37), \
+             Rein-Gew./-Verlust 1'000.00."
+        );
+    }
+
     #[rstest]
     #[case(19_255.36, "19'255.36")]
     #[case(-446.0, "-446.00")]
