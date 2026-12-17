@@ -17,8 +17,6 @@ mod ytd;
 
 #[cfg(test)]
 mod test_fixtures;
-#[cfg(test)]
-mod test_utils;
 
 #[derive(Parser)]
 #[command(author, version, about, long_about = None)]

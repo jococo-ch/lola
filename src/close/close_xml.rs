@@ -9,23 +9,6 @@ use std::fs::File;
 use std::io::BufReader;
 use std::path::Path;
 
-use crate::budget::{Budget, Post};
-use crate::close::as_dataframe;
-use crate::close::get_last_of_month_nd;
-
-/// read account information from xml file with ending .xls
-pub fn do_closing_xml(
-    input_path: &Path,
-    budget: Budget,
-    month: &str,
-) -> Result<DataFrame, Box<dyn Error>> {
-    let journal = read_xml(input_path)?;
-    let dummy_accounts = as_dataframe(budget.get_first_account_per_post(), month)?;
-    let extended = journal.vstack(&dummy_accounts)?;
-    let aggregated = aggregate_balances(&extended, budget, month)?;
-    Ok(aggregated)
-}
-
 /// reads the Excel XML format, extracting columns from sheet Journal:
 /// Date, Description, Debit, Credit, Amount.
 pub(crate) fn read_xml(input_path: &Path) -> Result<DataFrame, Box<dyn Error>> {
@@ -210,17 +193,6 @@ fn new_row_with_vecs(
     Ok(df)
 }
 
-/// gets the balances and aggregates them on budget level
-fn aggregate_balances(
-    journal: &DataFrame,
-    budget: Budget,
-    month: &str,
-) -> Result<DataFrame, Box<dyn Error>> {
-    let balances = get_balances_from(journal, month)?;
-    let aggregated = enrich_and_aggregate(&balances, budget, month)?;
-    Ok(aggregated)
-}
-
 /// Transforms the journal into balances for the relevant accounts up to and including the month specified.
 pub(crate) fn get_balances_from(
     journal: &DataFrame,
@@ -252,156 +224,6 @@ pub(crate) fn get_balances_from(
         .agg(&[col("Amount").sum().alias("Balance")])
         .collect()?;
     Ok(balances)
-}
-
-/// enriches the balances with budget
-fn enrich_and_aggregate(
-    balances: &DataFrame,
-    budget: Budget,
-    month: &str,
-) -> Result<DataFrame, Box<dyn Error>> {
-    let year = month.chars().take(4).collect::<String>();
-    let budget_alias = format!("Budget {year}");
-    let lom = get_last_of_month_nd(month)?;
-    let lom_formatted = lom.format("%-d.%-m.%y");
-    let month_alias = format!("1.1.-{lom_formatted}");
-    let budget = Arc::new(budget);
-    let b1 = budget.clone();
-    let b2 = budget.clone();
-    let b3 = budget.clone();
-    let b4 = budget;
-    let enriched = balances
-        .clone()
-        .lazy()
-        .with_column(
-            col("Account")
-                .map(
-                    move |a| get_name_of_post(&a, &b1),
-                    |_, field| Ok(Field::new(field.name().clone(), DataType::String)),
-                )
-                .alias("Group"),
-        )
-        .with_column(
-            col("Account")
-                .map(
-                    move |a| get_factor_of_post(&a, &b2),
-                    |_, field| Ok(Field::new(field.name().clone(), DataType::Int8)),
-                )
-                .alias("Factor"),
-        )
-        .with_column(
-            col("Account")
-                .map(
-                    move |a| get_sort_of_post(&a, &b3),
-                    |_, field| Ok(Field::new(field.name().clone(), DataType::Int8)),
-                )
-                .alias("Sort"),
-        )
-        .with_column(
-            col("Account")
-                .map(
-                    move |a| get_budget_of_post(&a, &b4, &year.clone()),
-                    |_, field| Ok(Field::new(field.name().clone(), DataType::Int64)),
-                )
-                .alias("Budget"),
-        )
-        .filter(
-            // Exceptional accounts that need not be included
-            col("Account").neq(lit("8900")),
-        )
-        .collect()?;
-
-    validate_all_accounts_are_in_budget(&enriched)?;
-
-    //    let x = budget
-    //        .join(
-    //            enriched.clone(),
-    //            [col("Group")],
-    //            [col("Account")],
-    //            JoinType::Left.into(),
-    //        )
-    //        .collect()?;
-
-    let aggregated = enriched
-        .clone()
-        .lazy()
-        .with_column((col("Balance").fill_null(lit(0.0)) * col("Factor")).alias("Net"))
-        .group_by(["Group", "Sort", "Budget", "Factor"])
-        .agg(&[col("Net").sum()])
-        .sort(["Sort"], SortMultipleOptions::default())
-        .select([
-            col("Group"),
-            col("Budget").alias(budget_alias),
-            col("Net").alias(month_alias),
-            ((col("Budget") - col("Net")) * col("Factor")).alias("Verbleibend"),
-        ])
-        .collect()?;
-    Ok(aggregated)
-}
-
-// validates the processed data does not contain any accounts that are not in the budget
-fn validate_all_accounts_are_in_budget(enriched: &DataFrame) -> Result<(), Box<dyn Error>> {
-    let unmatched = enriched
-        .clone()
-        .lazy()
-        .filter(col("Group").is_null())
-        .collect()?;
-    if unmatched.shape().0 > 0 {
-        let row_vec = unmatched.get_row(0).unwrap().0;
-        let account = row_vec.first().unwrap().clone();
-        println!("{unmatched:?}");
-        Err(format!("Account {account} is not considered in the budget definition").into())
-    } else {
-        Ok(())
-    }
-}
-
-/// Finds the descriptions of the budget post for given account
-fn get_name_of_post(col: &Column, budget: &Budget) -> PolarsResult<Column> {
-    let accounts = col.str()?;
-    Ok(accounts
-        .iter()
-        .map(|a| {
-            a.map(|a| budget.get_post_by_account(a).map(|p| p.name.clone()))
-                .or(None)?
-        })
-        .collect::<StringChunked>()
-        .into_column())
-}
-
-/// Finds the budget amount of the budget post for given account and year
-fn get_budget_of_post(col: &Column, budget: &Budget, year: &str) -> PolarsResult<Column> {
-    let accounts = col.str()?;
-    Ok(accounts
-        .iter()
-        .map(|a| a.map(|a| budget.get_budget_amount_by_account(a, year)))
-        .collect::<Float64Chunked>()
-        .into_column())
-}
-
-/// Finds the sort for the post for given account
-fn get_sort_of_post(col: &Column, budget: &Budget) -> PolarsResult<Column> {
-    get_int_from_post(col, budget, |p| p.sort)
-}
-
-/// Finds the factor for the post for given account
-fn get_factor_of_post(col: &Column, budget: &Budget) -> PolarsResult<Column> {
-    get_int_from_post(col, budget, |p| p.factor)
-}
-
-fn get_int_from_post<F>(col: &Column, budget: &Budget, int_extractor: F) -> PolarsResult<Column>
-where
-    F: Fn(&Post) -> i64 + Copy,
-{
-    let accounts = col.str()?;
-    Ok(accounts
-        .iter()
-        .map(|a| {
-            a.map(|a| budget.get_post_by_account(a).map(int_extractor))
-                .or(None)?
-        })
-        .collect::<Int64Chunked>()
-        .into_column())
 }
 
 /// The worksheets in the workbook
@@ -449,23 +271,7 @@ impl JournalColumn {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::budget::tests::read_budget_from_samples;
-    use crate::{
-        test_fixtures::{aggregated_df_01_202505, aggregated_df_01_202507, journal_df_01},
-        test_utils::assert_dataframe,
-    };
     use rstest::rstest;
-    use std::path::PathBuf;
-
-    #[rstest]
-    fn can_run_closing() {
-        let budget = read_budget_from_samples();
-
-        let data = "samples/konten_202412_20250128132200.xls".to_string();
-        let data_file = &PathBuf::from(data);
-        let _result = do_closing_xml(data_file, budget, "202410")
-            .expect("Unable to process sample data file.");
-    }
 
     #[rstest]
     #[case("202411", "2024-12-01")]
@@ -474,27 +280,5 @@ mod tests {
     fn test_cut_off_date(#[case] month: &str, #[case] expected: &str) {
         let actual = cut_off_date(month);
         assert_eq!(actual, expected);
-    }
-
-    #[rstest]
-    fn test_aggregate_balances_by_202505(
-        journal_df_01: DataFrame,
-        aggregated_df_01_202505: DataFrame,
-    ) {
-        test_aggregate_balances_by("202505", &journal_df_01, &aggregated_df_01_202505);
-    }
-
-    #[rstest]
-    fn test_aggregate_balances_by_202507(
-        journal_df_01: DataFrame,
-        aggregated_df_01_202507: DataFrame,
-    ) {
-        test_aggregate_balances_by("202507", &journal_df_01, &aggregated_df_01_202507);
-    }
-
-    fn test_aggregate_balances_by(month: &str, journal: &DataFrame, expected: &DataFrame) {
-        let budget = read_budget_from_samples();
-        let actual = aggregate_balances(journal, budget, month).expect("can aggregate balances");
-        assert_dataframe(&actual, expected);
     }
 }

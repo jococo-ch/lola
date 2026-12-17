@@ -558,28 +558,6 @@ pub fn journal_df_01() -> DataFrame {
     .expect("valid journal dataframe 01")
 }
 
-#[fixture]
-pub fn aggregated_df_01_202505() -> DataFrame {
-    df!(
-       "Group" => ["Ertrag Restauration", "Spenden"],
-       "Budget 2025" => [30.01, 360.01],
-       "1.1.-31.5.25" => [1200.0, -200.0],
-       "Verbleibend" => [1169.99, -560.01],
-    )
-    .expect("valid journal dataframe 01")
-}
-
-#[fixture]
-pub fn aggregated_df_01_202507() -> DataFrame {
-    df!(
-       "Group" => ["Ertrag Restauration", "Ertrag Vermietungen", "Spenden"],
-       "Budget 2025" => [30.01, 31.01, 360.01],
-       "1.1.-31.7.25" => [1100.0, 100.0, -200.0],
-       "Verbleibend" => [1069.99, 68.99, -560.01],
-    )
-    .expect("valid journal dataframe 01")
-}
-
 //end region
 
 // region:06 banana details

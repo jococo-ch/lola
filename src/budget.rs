@@ -25,7 +25,6 @@ pub struct PostGroup {
 pub struct Post {
     pub name: String,
     account_codes: Vec<String>,
-    pub sort: i64,
     pub factor: i64,
 }
 
@@ -40,13 +39,6 @@ impl Budget {
         let mut groups: Vec<&PostGroup> = self.post_groups.values().collect();
         groups.sort_by_key(|g| g.sort);
         groups
-    }
-
-    /// Get the post by account code
-    pub fn get_post_by_account(&self, account: &str) -> Option<&Post> {
-        self.posts
-            .values()
-            .find(|p| p.account_codes.contains(&account.to_string()))
     }
 
     /// Get the post by its key
@@ -68,35 +60,6 @@ impl Budget {
         self.posts
             .iter()
             .find(|(_, p)| p.account_codes.contains(&account.to_string()))
-    }
-
-    fn get_post_key_by_account(&self, account: &str) -> Option<String> {
-        self.posts
-            .iter()
-            .find(|(_, p)| p.account_codes.contains(&account.to_string()))
-            .map(|(k, _)| k.clone())
-    }
-
-    /// get the amount for the given budget account and year
-    pub fn get_budget_amount_by_account(&self, account: &str, year: &str) -> f64 {
-        let post_key_option = self.get_post_key_by_account(account);
-        if let Some(post_key) = post_key_option {
-            let x = self.years.get(year);
-            x.and_then(|y| y.amounts.get(&post_key))
-                .copied()
-                .unwrap_or(-0.0)
-        } else {
-            -0.0
-        }
-    }
-
-    /// returns the first account per post
-    pub fn get_first_account_per_post(&self) -> Vec<String> {
-        self.posts
-            .values()
-            .filter_map(|post| post.account_codes.first())
-            .cloned()
-            .collect()
     }
 }
 
@@ -125,7 +88,7 @@ pub mod tests {
     #[rstest]
     fn can_read_from_sample_config_file() {
         let budget = read_budget_from_samples();
-        let Some(post) = budget.get_post_by_account("30100") else {
+        let Some((_, post)) = budget.get_post_entry_by_account("30100") else {
             panic!("Account 30100 not found in budget");
         };
         assert_eq!("Ertrag Restauration", post.name);
@@ -140,12 +103,5 @@ pub mod tests {
             .map(|g| g.posts[0].as_str())
             .collect();
         assert_eq!(first_posts, vec!["E30", "A40", "A520", "A60A", "EX"]);
-    }
-
-    #[rstest]
-    fn can_get_dummy_posts() {
-        let budget = read_budget_from_samples();
-        let accounts = budget.get_first_account_per_post();
-        assert_ne!(accounts.len(), 0);
     }
 }
