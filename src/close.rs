@@ -1,6 +1,7 @@
 use crate::budget::read_budget_config;
 use crate::close::close_xml::do_closing_xml;
 use crate::derive_month_from_accounts;
+use crate::report::Sheet;
 
 use chrono::NaiveDate;
 use polars::prelude::*;
@@ -112,6 +113,14 @@ fn write_closing_to_file(
 /// Constructs a path for an XLSX file from `prefix`, `month` and `ts` (timestamp).
 fn path_with_prefix(prefix: &str, month: &str, ts: &str) -> PathBuf {
     PathBuf::from(format!("{prefix}_{month}_{ts}.xlsx"))
+}
+
+/// Creates the budget ytd report from the budget configuration and the accounts file
+fn report_from_files(
+    _budget_config_file: &Path,
+    _accounts_file: &Path,
+) -> Result<Sheet, Box<dyn Error>> {
+    Ok(Sheet::default())
 }
 
 /// Constructs the path of the report file from `month` (`yyyymm`) and `ts` (timestamp).
