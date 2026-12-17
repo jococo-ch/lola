@@ -1,3 +1,48 @@
+use crate::budget::Budget;
+use crate::ytd::YtdFigures;
+
+/// The content of a single cell
+#[derive(Debug, Clone, PartialEq)]
+pub enum Content {
+    Text(String),
+    Number(f64),
+    /// a formula with its pre-calculated result
+    Formula {
+        expr: String,
+        result: f64,
+    },
+}
+
+/// A cell of the report, row and column are zero-based
+#[derive(Debug, Clone, PartialEq)]
+pub struct Cell {
+    pub row: u32,
+    pub col: u16,
+    pub content: Content,
+}
+
+/// The report as a plain model of cells, independent of the spreadsheet library
+#[derive(Debug, Default)]
+pub struct Sheet {
+    pub name: String,
+    pub cells: Vec<Cell>,
+}
+
+impl Sheet {
+    /// The content of the cell at `row` and `col`, if any
+    pub fn content_at(&self, row: u32, col: u16) -> Option<&Content> {
+        self.cells
+            .iter()
+            .find(|c| c.row == row && c.col == col)
+            .map(|c| &c.content)
+    }
+}
+
+/// Builds the budget year-to-date report
+pub fn build_report(_budget: &Budget, _ytd: &YtdFigures) -> Sheet {
+    Sheet::default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
