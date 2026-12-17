@@ -303,7 +303,7 @@ mod tests {
     }
 
     #[test]
-    fn read_xml_extracts_the_postings_of_the_journal_sheet() {
+    fn read_xml_extracts_the_postings_of_the_journal_sheet_without_description() {
         let posting = [
             (8, "2026-01-05T00:00:00.000"),
             (20, "Kaffee und Kuchen"),
@@ -330,7 +330,6 @@ mod tests {
         std::fs::remove_file(&path).expect("can remove the journal");
         let expected = df!(
             "Date" => ["2026-01-05", "2026-02-01"],
-            "Description" => ["Kaffee und Kuchen", "description missing"],
             "Debit" => ["10000", "debit missing"],
             "Credit" => ["30100", "credit missing"],
             "Amount" => [12.5, 0.0],
