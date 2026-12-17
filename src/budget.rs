@@ -75,13 +75,20 @@ impl Budget {
 
     /// Validates the consistency of post groups and posts
     fn validate(&self) -> Result<(), String> {
+        self.validate_groups()?;
+        self.validate_posts_are_grouped_once()?;
+        self.validate_accounts_are_assigned_once()
+    }
+
+    /// Groups only refer to known posts; posts of a group with footer share their factor,
+    /// as the total of such a group is added or subtracted according to the factor.
+    fn validate_groups(&self) -> Result<(), String> {
         for (group_key, group) in &self.post_groups {
             if let Some(unknown) = group.posts.iter().find(|p| !self.posts.contains_key(*p)) {
                 return Err(format!(
                     "Post group {group_key} refers to unknown post {unknown}"
                 ));
             }
-            // the total of a group with footer is added or subtracted according to the factor
             let factors: HashSet<i64> = group
                 .posts
                 .iter()
@@ -94,6 +101,11 @@ impl Budget {
                 ));
             }
         }
+        Ok(())
+    }
+
+    /// Every post is part of exactly one group
+    fn validate_posts_are_grouped_once(&self) -> Result<(), String> {
         for post_key in self.posts.keys() {
             let count = self
                 .post_groups
@@ -107,6 +119,11 @@ impl Budget {
                 ));
             }
         }
+        Ok(())
+    }
+
+    /// Every account is assigned to at most one post
+    fn validate_accounts_are_assigned_once(&self) -> Result<(), String> {
         let mut accounts = HashSet::new();
         for account in self.posts.values().flat_map(|p| &p.account_codes) {
             if !accounts.insert(account) {
