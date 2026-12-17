@@ -100,8 +100,8 @@ mod tests {
         build_report(&budget, &ytd)
     }
 
-    fn text(value: &str) -> Option<Content> {
-        Some(Content::Text(value.to_string()))
+    fn text(value: &str) -> Content {
+        Content::Text(value.to_string())
     }
 
     #[rstest]
@@ -112,10 +112,10 @@ mod tests {
         assert_eq!(
             titles,
             vec![
-                text("Budget 2025"),
-                text("1.1.-31.1.25"),
-                text("1.1.-28.2.25"),
-                text("Verbleibend"),
+                Some(text("Budget 2025")),
+                Some(text("1.1.-31.1.25")),
+                Some(text("1.1.-28.2.25")),
+                Some(text("Verbleibend")),
             ]
         );
     }
