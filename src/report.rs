@@ -94,6 +94,14 @@ impl Sheet {
         });
     }
 
+    fn set_row_kind(&mut self, row: u32, kind: RowKind) {
+        let index = row as usize;
+        if self.row_kinds.len() <= index {
+            self.row_kinds.resize(index + 1, RowKind::Empty);
+        }
+        self.row_kinds[index] = kind;
+    }
+
     fn formula(&mut self, row: u32, col: u16, expr: String, result: f64) {
         self.cells.push(Cell {
             row,
@@ -137,7 +145,13 @@ pub fn build_report(budget: &Budget, ytd: &YtdFigures) -> Sheet {
         row += 1; // empty row after each group
     }
     let operating_result = Term { row, factor: -1 };
-    write_result_row(&mut sheet, row, "Betriebs-Gew./Verl.", &group_totals, ytd);
+    write_result_row(
+        &mut sheet,
+        row,
+        ("Betriebs-Gew./Verl.", RowKind::OperatingResult),
+        &group_totals,
+        ytd,
+    );
     row += 2; // result row and an empty row
     let mut net_terms = vec![operating_result];
     for group in extraordinary {
@@ -146,7 +160,13 @@ pub fn build_report(budget: &Budget, ytd: &YtdFigures) -> Sheet {
         net_terms.extend(posts);
         row += 1; // empty row after each group
     }
-    write_result_row(&mut sheet, row, "Rein-Gew./-Verlust", &net_terms, ytd);
+    write_result_row(
+        &mut sheet,
+        row,
+        ("Rein-Gew./-Verlust", RowKind::NetResult),
+        &net_terms,
+        ytd,
+    );
     sheet
 }
 
@@ -207,7 +227,14 @@ struct Term {
 
 /// Writes a result row combining the `terms`: revenues are added and costs subtracted,
 /// the remaining amounts are always added as they are already signed as better/worse than budgeted.
-fn write_result_row(sheet: &mut Sheet, row: u32, label: &str, terms: &[Term], ytd: &YtdFigures) {
+fn write_result_row(
+    sheet: &mut Sheet,
+    row: u32,
+    (label, kind): (&str, RowKind),
+    terms: &[Term],
+    ytd: &YtdFigures,
+) {
+    sheet.set_row_kind(row, kind);
     sheet.text(row, 0, label);
     for col in 1..remaining_col(ytd) {
         let mut expr = String::from("=");
@@ -235,6 +262,7 @@ fn write_result_row(sheet: &mut Sheet, row: u32, label: &str, terms: &[Term], yt
 
 /// Writes the header row of a group with the currency above the amount columns
 fn write_header_row(sheet: &mut Sheet, row: u32, header: &str, ytd: &YtdFigures) {
+    sheet.set_row_kind(row, RowKind::Header);
     sheet.text(row, 0, header);
     for col in month_col(1)..=remaining_col(ytd) {
         sheet.text(row, col, "CHF");
@@ -249,6 +277,8 @@ fn write_footer_row(
     first_post_row: u32,
     ytd: &YtdFigures,
 ) {
+    sheet.set_row_kind(row - 1, RowKind::LastPost);
+    sheet.set_row_kind(row, RowKind::Total);
     sheet.text(row, 0, footer);
     let last_post_row = row - 1;
     for col in 1..=remaining_col(ytd) {
@@ -273,6 +303,7 @@ fn write_post_row(
     budget: &Budget,
     ytd: &YtdFigures,
 ) {
+    sheet.set_row_kind(row, RowKind::Post);
     sheet.text(row, 0, &post.name);
     let amount = budget.amount(key, &ytd.year);
     if amount != 0.0 {
@@ -302,6 +333,7 @@ fn write_remaining(sheet: &mut Sheet, row: u32, factor: i64, ytd: &YtdFigures) {
 
 /// Writes the column titles: budget, one column per month and the remaining column
 fn write_title_row(sheet: &mut Sheet, ytd: &YtdFigures) {
+    sheet.set_row_kind(0, RowKind::Title);
     let year = &ytd.year;
     sheet.text(0, 1, &format!("Budget {year}"));
     for month in 1..=ytd.months {
