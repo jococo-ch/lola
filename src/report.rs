@@ -283,6 +283,22 @@ mod tests {
     }
 
     #[rstest]
+    fn remaining_of_revenue_post_is_latest_month_minus_budget(journal_df_01: DataFrame) {
+        let sheet = report_for(&journal_df_01, "202505");
+        let row = sheet.row_of("Ertrag Restauration").expect("post row");
+        let r = row + 1;
+        assert_formula(sheet.content_at(row, 7), &format!("=G{r}-B{r}"), 1169.99);
+    }
+
+    #[rstest]
+    fn remaining_of_cost_post_is_budget_minus_latest_month(journal_df_01: DataFrame) {
+        let sheet = report_for(&journal_df_01, "202505");
+        let row = sheet.row_of("Restaurationsaufwand").expect("post row");
+        let r = row + 1;
+        assert_formula(sheet.content_at(row, 7), &format!("=B{r}-G{r}"), 40.01);
+    }
+
+    #[rstest]
     fn title_and_groups_are_followed_by_an_empty_row(journal_df_01: DataFrame) {
         let sheet = report_for(&journal_df_01, "202502");
         assert_eq!(sheet.row_of("Ertrag"), Some(2));
