@@ -176,7 +176,26 @@ fn write_dataframe(df: &DataFrame, worksheet: &mut Worksheet) -> Result<(), Box<
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::report::Content;
     use pretty_assertions::assert_eq;
+
+    #[test]
+    fn report_from_files_covers_every_month_up_to_the_accounts_month() {
+        let sheet = report_from_files(
+            Path::new("samples/budget.toml"),
+            Path::new("samples/konten_202412_20250128132200.xls"),
+        )
+        .expect("can create the report from the sample files");
+        assert_eq!(sheet.name, "2024 Total");
+        assert_eq!(
+            sheet.content_at(0, 13),
+            Some(&Content::Text("1.1.-31.12.24".to_string()))
+        );
+        assert_eq!(
+            sheet.content_at(0, 14),
+            Some(&Content::Text("Verbleibend".to_string()))
+        );
+    }
 
     #[test]
     fn report_path_contains_short_month_and_timestamp() {
