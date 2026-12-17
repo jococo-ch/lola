@@ -1,5 +1,5 @@
 use serde::Deserialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::fs;
 use std::path::Path;
@@ -92,6 +92,14 @@ impl Budget {
             if count != 1 {
                 return Err(format!(
                     "Post {post_key} must be part of exactly one post group, but is part of {count}"
+                ));
+            }
+        }
+        let mut accounts = HashSet::new();
+        for account in self.posts.values().flat_map(|p| &p.account_codes) {
+            if !accounts.insert(account) {
+                return Err(format!(
+                    "Account {account} is assigned to more than one post"
                 ));
             }
         }
