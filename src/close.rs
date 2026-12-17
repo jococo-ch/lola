@@ -114,6 +114,11 @@ fn path_with_prefix(prefix: &str, month: &str, ts: &str) -> PathBuf {
     PathBuf::from(format!("{prefix}_{month}_{ts}.xlsx"))
 }
 
+/// Constructs the path of the report file from `month` (`yyyymm`) and `ts` (timestamp).
+fn report_path(_month: &str, _ts: &str) -> PathBuf {
+    PathBuf::new()
+}
+
 /// return the last of the month from provided `month`
 pub(crate) fn get_last_of_month_nd(month: &str) -> Result<NaiveDate, Box<dyn Error>> {
     let y: i32 = month.chars().take(4).collect::<String>().parse()?;
