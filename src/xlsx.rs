@@ -1,8 +1,17 @@
+use crate::report::Sheet;
+use std::error::Error;
+use std::path::Path;
+
+/// Writes `sheet` as Excel file to `path`
+pub fn write(_sheet: &Sheet, _path: &Path) -> Result<(), Box<dyn Error>> {
+    Ok(())
+}
+
 #[cfg(test)]
 #[allow(clippy::float_cmp)]
 mod tests {
     use super::*;
-    use crate::report::{Cell, Content, Sheet};
+    use crate::report::{Cell, Content};
     use calamine::{Data, Reader, Xlsx, open_workbook};
 
     fn cell(row: u32, col: u16, content: Content) -> Cell {
