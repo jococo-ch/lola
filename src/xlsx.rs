@@ -1,9 +1,23 @@
-use crate::report::Sheet;
+use crate::report::{Content, Sheet};
+use rust_xlsxwriter::{Formula, Workbook};
 use std::error::Error;
 use std::path::Path;
 
 /// Writes `sheet` as Excel file to `path`
-pub fn write(_sheet: &Sheet, _path: &Path) -> Result<(), Box<dyn Error>> {
+pub fn write(sheet: &Sheet, path: &Path) -> Result<(), Box<dyn Error>> {
+    let mut workbook = Workbook::new();
+    let worksheet = workbook.add_worksheet().set_name(&sheet.name)?;
+    for cell in &sheet.cells {
+        match &cell.content {
+            Content::Text(value) => _ = worksheet.write_string(cell.row, cell.col, value)?,
+            Content::Number(value) => _ = worksheet.write_number(cell.row, cell.col, *value)?,
+            Content::Formula { expr, result } => {
+                let formula = Formula::new(expr).set_result(result.to_string());
+                worksheet.write_formula(cell.row, cell.col, formula)?;
+            }
+        }
+    }
+    workbook.save(path)?;
     Ok(())
 }
 
