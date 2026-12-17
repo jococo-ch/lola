@@ -328,6 +328,46 @@ mod tests {
         assert_formula(sheet.content_at(row, 7), &format!("=B{r}-G{r}"), 40.01);
     }
 
+    fn excel_rows_of(sheet: &Sheet, labels: &[&str]) -> Vec<u32> {
+        labels
+            .iter()
+            .map(|l| sheet.row_of(l).expect("row of label") + 1)
+            .collect()
+    }
+
+    #[rstest]
+    fn operating_result_row_combines_the_group_totals(journal_df_01: DataFrame) {
+        let sheet = report_for(&journal_df_01, "202505");
+        let t = excel_rows_of(
+            &sheet,
+            &[
+                "Total Ertrag",
+                "Total direkter Aufwand",
+                "Total Personalaufwand",
+                "Total übriger Aufwand",
+            ],
+        );
+        let row = sheet
+            .row_of("Betriebs-Gew./Verl.")
+            .expect("operating result row");
+        assert_eq!(row, t[3] + 1, "follows the last group and an empty row");
+        assert_formula(
+            sheet.content_at(row, 1),
+            &format!("=B{}-B{}-B{}-B{}", t[0], t[1], t[2], t[3]),
+            -1516.39,
+        );
+        assert_formula(
+            sheet.content_at(row, 6),
+            &format!("=G{}-G{}-G{}-G{}", t[0], t[1], t[2], t[3]),
+            1000.0,
+        );
+        assert_formula(
+            sheet.content_at(row, 7),
+            &format!("=H{}+H{}+H{}+H{}", t[0], t[1], t[2], t[3]),
+            2516.39,
+        );
+    }
+
     #[rstest]
     fn title_and_groups_are_followed_by_an_empty_row(journal_df_01: DataFrame) {
         let sheet = report_for(&journal_df_01, "202502");
