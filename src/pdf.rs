@@ -1,5 +1,14 @@
 //! Exports the written report to PDF using LibreOffice in headless mode.
 
+use std::path::Path;
+use std::process::Command;
+
+/// The command converting `xlsx` to PDF with `program` (LibreOffice), using the separate user
+/// profile `profile_dir`, so the conversion also works while LibreOffice is running.
+fn pdf_command(program: &str, _xlsx: &Path, _profile_dir: &Path) -> Command {
+    Command::new(program)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
