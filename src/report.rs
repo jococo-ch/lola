@@ -166,6 +166,14 @@ mod tests {
     }
 
     #[rstest]
+    fn budget_cell_is_empty_when_there_is_no_budget(journal_df_01: DataFrame) {
+        // the sample budget has no amounts for 2023
+        let sheet = report_for(&journal_df_01, "202302");
+        let row = sheet.row_of("Ertrag Restauration").expect("row of post");
+        assert_eq!(sheet.content_at(row, 1), None);
+    }
+
+    #[rstest]
     fn sheet_is_named_after_the_year(journal_df_01: DataFrame) {
         let sheet = report_for(&journal_df_01, "202502");
         assert_eq!(sheet.name, "2025 Total");
