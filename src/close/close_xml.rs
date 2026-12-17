@@ -222,7 +222,10 @@ fn aggregate_balances(
 }
 
 /// Transforms the journal into balances for the relevant accounts up to and including the month specified.
-fn get_balances_from(journal: &DataFrame, month: &str) -> Result<DataFrame, Box<dyn Error>> {
+pub(crate) fn get_balances_from(
+    journal: &DataFrame,
+    month: &str,
+) -> Result<DataFrame, Box<dyn Error>> {
     let debits = journal
         .clone()
         .lazy()

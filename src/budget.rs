@@ -49,6 +49,13 @@ impl Budget {
             .find(|p| p.account_codes.contains(&account.to_string()))
     }
 
+    /// Get the post key and the post by account code
+    pub fn get_post_entry_by_account(&self, account: &str) -> Option<(&String, &Post)> {
+        self.posts
+            .iter()
+            .find(|(_, p)| p.account_codes.contains(&account.to_string()))
+    }
+
     fn get_post_key_by_account(&self, account: &str) -> Option<String> {
         self.posts
             .iter()

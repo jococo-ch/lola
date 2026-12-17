@@ -10,7 +10,7 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::vec;
 
-mod close_xml;
+pub(crate) mod close_xml;
 
 /// Read the file with the accounts information and create the closing file
 pub fn close(

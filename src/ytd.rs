@@ -1,15 +1,36 @@
 use crate::budget::Budget;
+use crate::close::close_xml::get_balances_from;
 use polars::prelude::DataFrame;
 use std::collections::HashMap;
 use std::error::Error;
 
+/// Account that is not part of the budget and is ignored
+const IGNORED_ACCOUNT: &str = "8900";
+
 /// Calculates the year-to-date net amount per post key up to and including `month` (`yyyymm`).
 pub fn ytd_for_month(
-    _journal: &DataFrame,
-    _budget: &Budget,
-    _month: &str,
+    journal: &DataFrame,
+    budget: &Budget,
+    month: &str,
 ) -> Result<HashMap<String, f64>, Box<dyn Error>> {
-    Ok(HashMap::new())
+    let balances = get_balances_from(journal, month)?;
+    let accounts = balances.column("Account")?.str()?;
+    let amounts = balances.column("Balance")?.f64()?;
+    let mut ytd = HashMap::new();
+    for (account, balance) in accounts.iter().zip(amounts.iter()) {
+        let (Some(account), Some(balance)) = (account, balance) else {
+            continue;
+        };
+        if account == IGNORED_ACCOUNT {
+            continue;
+        }
+        let (key, post) = budget.get_post_entry_by_account(account).ok_or_else(|| {
+            format!("Account {account} is not considered in the budget definition")
+        })?;
+        let factor = f64::from(i32::try_from(post.factor)?);
+        *ytd.entry(key.clone()).or_insert(0.0) += balance * factor;
+    }
+    Ok(ytd)
 }
 
 #[cfg(test)]
