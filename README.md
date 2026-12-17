@@ -64,6 +64,13 @@ The report contains one sheet `<yyyy> Total` with
 
 Totals, results and remaining amounts are spreadsheet formulas, written together with their calculated results.
 
+On success, the command reports the written file and the results of the latest month, e.g.
+
+```
+Bericht «LoLa_BudgetYTD» nach LoLa_BudgetYTD_2611_20261217_230217.xlsx geschrieben, Blatt «2026 Total» mit 11 Monaten (1.1.-31.1.26 bis 1.1.-30.11.26).
+Stand 1.1.-30.11.26: Betriebs-Gew./Verl. 19'255.36 (Budget -446.00), Rein-Gew./-Verlust 19'469.51.
+```
+
 ### The budget configuration
 
 The budget configuration file defines
