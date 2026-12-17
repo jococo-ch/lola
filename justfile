@@ -27,7 +27,6 @@ doc-open: (doc "--open")
 # Clean up compilation output
 clean:
 	rm -rf target
-	rm -rf node_modules
 
 # Install cargo dev-tools used by the `verify` recipe (requires rustup to be already installed)
 install-dev-tools:
