@@ -183,13 +183,8 @@ mod tests {
             col_kinds: vec![ColKind::Label, ColKind::Month],
             row_kinds: vec![RowKind::Total, RowKind::Empty],
         };
-        let path = std::env::temp_dir().join(format!("lola_xlsx_fmt_{}.xlsx", std::process::id()));
-
-        write(&sheet, &path).expect("can write the sheet");
-
-        let styles = xml_part(&path, "xl/styles.xml");
-        let worksheet = xml_part(&path, "xl/worksheets/sheet1.xml");
-        std::fs::remove_file(&path).expect("can remove the written file");
+        let parts = written_parts(&sheet, &["xl/styles.xml", "xl/worksheets/sheet1.xml"]);
+        let (styles, worksheet) = (&parts[0], &parts[1]);
         assert!(
             styles.contains("FFFFFFD7"),
             "color of the month column is used"
