@@ -214,13 +214,13 @@ factor = 1
 account_codes = ["69000"]
 
 [posts.EX]
-name = "Ertrag"
+name = "Ausserord. Ertrag"
 sort = 27
 factor = -1
 account_codes = ["80000"]
 
 [posts.AX]
-name = "Aufwand"
+name = "Ausserord. Aufwand"
 sort = 28
 factor = 1
 account_codes = ["80100"]

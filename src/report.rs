@@ -169,6 +169,24 @@ mod tests {
     }
 
     #[rstest]
+    fn group_header_row_precedes_the_posts_and_shows_the_currency(journal_df_01: DataFrame) {
+        let sheet = report_for(&journal_df_01, "202502");
+        let row = sheet.row_of("Ertrag").expect("header row");
+        assert_eq!(sheet.row_of("Ertrag Restauration"), Some(row + 1));
+        let currency: Vec<Option<Content>> =
+            (1..=4).map(|c| sheet.content_at(row, c).cloned()).collect();
+        assert_eq!(
+            currency,
+            vec![
+                None,
+                Some(text("CHF")),
+                Some(text("CHF")),
+                Some(text("CHF"))
+            ]
+        );
+    }
+
+    #[rstest]
     fn budget_cell_is_empty_when_there_is_no_budget(journal_df_01: DataFrame) {
         // the sample budget has no amounts for 2023
         let sheet = report_for(&journal_df_01, "202302");
