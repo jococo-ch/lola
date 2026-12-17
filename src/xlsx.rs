@@ -59,7 +59,7 @@ mod tests {
     use crate::report::{Cell, ColKind, Content, RowKind, Sheet};
     use calamine::{Data, Reader, Xlsx, open_workbook};
     use rstest::rstest;
-    use rust_xlsxwriter::{Color, Format};
+    use rust_xlsxwriter::{Color, Format, FormatAlign};
 
     fn cell(row: u32, col: u16, content: Content) -> Cell {
         Cell { row, col, content }
@@ -95,6 +95,19 @@ mod tests {
     #[case::net_result_label(RowKind::NetResult, ColKind::Label, base(0x00B2_B2B2).set_bold())]
     #[case::net_result(RowKind::NetResult, ColKind::Month, amount(0x00FF_FFD7).set_bold())]
     fn rows_are_emphasized_by_their_kind(
+        #[case] row: RowKind,
+        #[case] col: ColKind,
+        #[case] expected: Format,
+    ) {
+        assert_eq!(cell_format(row, col), expected);
+    }
+
+    #[rstest]
+    #[case::title_label(RowKind::Title, ColKind::Label, base(0x00B2_B2B2))]
+    #[case::title(RowKind::Title, ColKind::Budget, amount(0x00B4_C7DC).set_bold().set_align(FormatAlign::Right))]
+    #[case::header_label(RowKind::Header, ColKind::Label, base(0x00B2_B2B2).set_bold())]
+    #[case::header(RowKind::Header, ColKind::Month, amount(0x00FF_FFD7).set_bold().set_align(FormatAlign::Center))]
+    fn titles_and_headers_are_bold_and_aligned(
         #[case] row: RowKind,
         #[case] col: ColKind,
         #[case] expected: Format,
