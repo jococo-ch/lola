@@ -1,5 +1,10 @@
 //! German log messages about the written budget ytd report.
 
+/// Formats `amount` with two decimals and apostrophes as thousands separators, e.g. `19'255.36`
+fn format_amount(_amount: f64) -> String {
+    String::new()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
