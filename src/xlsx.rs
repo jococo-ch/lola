@@ -3,10 +3,24 @@ use rust_xlsxwriter::{Color, Format, FormatAlign, FormatBorder, Formula, Workboo
 use std::error::Error;
 use std::path::Path;
 
+/// Width of the label column, fits the longest post name
+const LABEL_WIDTH: f64 = 30.0;
+/// Width of the budget, month and remaining columns
+const AMOUNT_WIDTH: f64 = 14.0;
+
 /// Writes `sheet` as Excel file to `path`
 pub fn write(sheet: &Sheet, path: &Path) -> Result<(), Box<dyn Error>> {
     let mut workbook = Workbook::new();
     let worksheet = workbook.add_worksheet().set_name(&sheet.name)?;
+    worksheet.set_freeze_panes(1, 1)?;
+    for (col, col_kind) in sheet.col_kinds.iter().enumerate() {
+        let width = if *col_kind == ColKind::Label {
+            LABEL_WIDTH
+        } else {
+            AMOUNT_WIDTH
+        };
+        worksheet.set_column_width(u16::try_from(col)?, width)?;
+    }
     // format the whole used range, including the empty cells
     for (row, row_kind) in sheet.row_kinds.iter().enumerate() {
         for (col, col_kind) in sheet.col_kinds.iter().enumerate() {
