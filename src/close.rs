@@ -115,8 +115,9 @@ fn path_with_prefix(prefix: &str, month: &str, ts: &str) -> PathBuf {
 }
 
 /// Constructs the path of the report file from `month` (`yyyymm`) and `ts` (timestamp).
-fn report_path(_month: &str, _ts: &str) -> PathBuf {
-    PathBuf::new()
+fn report_path(month: &str, ts: &str) -> PathBuf {
+    let short_month = month.get(2..6).unwrap_or(month);
+    PathBuf::from(format!("LoLa_BudgetYTD_{short_month}_{ts}.xlsx"))
 }
 
 /// return the last of the month from provided `month`
