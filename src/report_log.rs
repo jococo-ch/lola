@@ -18,6 +18,11 @@ pub fn written_message(path: &Path, sheet: &Sheet) -> String {
     )
 }
 
+/// German message with the operating and net result of the latest month.
+pub fn result_message(_sheet: &Sheet) -> String {
+    String::new()
+}
+
 /// The titles of the month columns, e.g. `1.1.-31.1.25`
 fn month_titles(sheet: &Sheet) -> Vec<String> {
     sheet
