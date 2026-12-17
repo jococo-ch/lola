@@ -300,6 +300,19 @@ mod tests {
     }
 
     #[rstest]
+    fn group_footer_row_sums_remaining_of_the_group(journal_df_01: DataFrame) {
+        let sheet = report_for(&journal_df_01, "202505");
+        let first = sheet.row_of("Ertrag Restauration").expect("first post") + 1;
+        let last = sheet.row_of("Subventionen").expect("last post") + 1;
+        let row = sheet.row_of("Total Ertrag").expect("footer row");
+        assert_formula(
+            sheet.content_at(row, 7),
+            &format!("=SUM(H{first}:H{last})"),
+            -501.08,
+        );
+    }
+
+    #[rstest]
     fn remaining_of_revenue_post_is_latest_month_minus_budget(journal_df_01: DataFrame) {
         let sheet = report_for(&journal_df_01, "202505");
         let row = sheet.row_of("Ertrag Restauration").expect("post row");
