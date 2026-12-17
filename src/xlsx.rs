@@ -1,5 +1,5 @@
 use crate::report::{ColKind, Content, RowKind, Sheet};
-use rust_xlsxwriter::{Color, Format, FormatAlign, FormatBorder, Formula, Workbook};
+use rust_xlsxwriter::{Color, Format, FormatAlign, FormatBorder, Formula, Workbook, Worksheet};
 use std::error::Error;
 use std::path::Path;
 
@@ -15,7 +15,24 @@ const PAPER_A4: u8 = 9;
 pub fn write(sheet: &Sheet, path: &Path) -> Result<(), Box<dyn Error>> {
     let mut workbook = Workbook::new();
     let worksheet = workbook.add_worksheet().set_name(&sheet.name)?;
+    set_up_page(worksheet, sheet)?;
+    format_used_range(worksheet, sheet)?;
+    write_cells(worksheet, sheet)?;
+    workbook.save(path)?;
+    Ok(())
+}
+
+/// Freezes title row and label column, sets the column widths and the print settings
+fn set_up_page(worksheet: &mut Worksheet, sheet: &Sheet) -> Result<(), Box<dyn Error>> {
     worksheet.set_freeze_panes(1, 1)?;
+    for (col, col_kind) in sheet.col_kinds.iter().enumerate() {
+        let width = if *col_kind == ColKind::Label {
+            LABEL_WIDTH
+        } else {
+            AMOUNT_WIDTH
+        };
+        worksheet.set_column_width(u16::try_from(col)?, width)?;
+    }
     worksheet
         .set_landscape()
         .set_paper_size(PAPER_A4)
@@ -27,21 +44,22 @@ pub fn write(sheet: &Sheet, path: &Path) -> Result<(), Box<dyn Error>> {
     ) {
         worksheet.set_print_area(0, 0, u32::try_from(last_row)?, u16::try_from(last_col)?)?;
     }
-    for (col, col_kind) in sheet.col_kinds.iter().enumerate() {
-        let width = if *col_kind == ColKind::Label {
-            LABEL_WIDTH
-        } else {
-            AMOUNT_WIDTH
-        };
-        worksheet.set_column_width(u16::try_from(col)?, width)?;
-    }
-    // format the whole used range, including the empty cells
+    Ok(())
+}
+
+/// Formats the whole used range, including the empty cells
+fn format_used_range(worksheet: &mut Worksheet, sheet: &Sheet) -> Result<(), Box<dyn Error>> {
     for (row, row_kind) in sheet.row_kinds.iter().enumerate() {
         for (col, col_kind) in sheet.col_kinds.iter().enumerate() {
             let format = cell_format(*row_kind, *col_kind);
             worksheet.write_blank(u32::try_from(row)?, u16::try_from(col)?, &format)?;
         }
     }
+    Ok(())
+}
+
+/// Writes the content of the cells with their format
+fn write_cells(worksheet: &mut Worksheet, sheet: &Sheet) -> Result<(), Box<dyn Error>> {
     for cell in &sheet.cells {
         let format = cell_format(row_kind_of(sheet, cell.row), col_kind_of(sheet, cell.col));
         let (row, col) = (cell.row, cell.col);
@@ -58,7 +76,6 @@ pub fn write(sheet: &Sheet, path: &Path) -> Result<(), Box<dyn Error>> {
             }
         }
     }
-    workbook.save(path)?;
     Ok(())
 }
 
