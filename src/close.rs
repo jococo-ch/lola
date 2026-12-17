@@ -166,3 +166,18 @@ fn write_dataframe(df: &DataFrame, worksheet: &mut Worksheet) -> Result<(), Box<
     worksheet.autofit();
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pretty_assertions::assert_eq;
+
+    #[test]
+    fn report_path_contains_short_month_and_timestamp() {
+        let actual = report_path("202611", "20261217_201500");
+        assert_eq!(
+            actual,
+            PathBuf::from("LoLa_BudgetYTD_2611_20261217_201500.xlsx")
+        );
+    }
+}
