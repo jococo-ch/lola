@@ -13,24 +13,37 @@ pub struct YtdFigures {
     pub year: String,
     /// number of months, i.e. the closing month (1 = January)
     pub months: u32,
+    /// the amounts per post key, one map per month (index 0 = January)
+    values: Vec<HashMap<String, f64>>,
 }
 
 impl YtdFigures {
     /// Computes the figures for every month from January up to and including `month` (`yyyymm`).
     pub fn compute(
-        _journal: &DataFrame,
-        _budget: &Budget,
-        _month: &str,
+        journal: &DataFrame,
+        budget: &Budget,
+        month: &str,
     ) -> Result<YtdFigures, Box<dyn Error>> {
+        let year = month[0..4].to_string();
+        let months: u32 = month[4..6].parse()?;
+        let values = (1..=months)
+            .map(|m| ytd_for_month(journal, budget, &format!("{year}{m:02}")))
+            .collect::<Result<Vec<_>, _>>()?;
         Ok(YtdFigures {
-            year: String::new(),
-            months: 0,
+            year,
+            months,
+            values,
         })
     }
 
     /// The year-to-date amount of the post with key `post` at the end of `month` (1 = January).
-    pub fn value(&self, _post: &str, _month: u32) -> f64 {
-        -1.0
+    pub fn value(&self, post: &str, month: u32) -> f64 {
+        month
+            .checked_sub(1)
+            .and_then(|i| self.values.get(i as usize))
+            .and_then(|amounts| amounts.get(post))
+            .copied()
+            .unwrap_or(0.0)
     }
 }
 
