@@ -50,7 +50,7 @@ mod tests {
     use crate::report::{Cell, ColKind, Content, RowKind, Sheet};
     use calamine::{Data, Reader, Xlsx, open_workbook};
     use rstest::rstest;
-    use rust_xlsxwriter::{Color, Format};
+    use rust_xlsxwriter::{Color, Format, FormatBorder};
 
     fn cell(row: u32, col: u16, content: Content) -> Cell {
         Cell { row, col, content }
@@ -74,6 +74,23 @@ mod tests {
     #[case::remaining(ColKind::Remaining, amount(0x00AF_D095))]
     fn post_cells_have_the_color_of_the_column(#[case] col: ColKind, #[case] expected: Format) {
         assert_eq!(cell_format(RowKind::Post, col), expected);
+    }
+
+    #[rstest]
+    #[case::last_post_label(RowKind::LastPost, ColKind::Label, base(0x00B2_B2B2).set_border_bottom(FormatBorder::Hair))]
+    #[case::last_post(RowKind::LastPost, ColKind::Month, amount(0x00FF_FFD7).set_border_bottom(FormatBorder::Hair))]
+    #[case::total_label(RowKind::Total, ColKind::Label, base(0x00B2_B2B2).set_bold().set_italic())]
+    #[case::total(RowKind::Total, ColKind::Month, amount(0x00FF_FFD7).set_bold().set_italic())]
+    #[case::operating_result_label(RowKind::OperatingResult, ColKind::Label, base(0x00B2_B2B2).set_bold())]
+    #[case::operating_result(RowKind::OperatingResult, ColKind::Remaining, amount(0x00AF_D095).set_bold().set_italic())]
+    #[case::net_result_label(RowKind::NetResult, ColKind::Label, base(0x00B2_B2B2).set_bold())]
+    #[case::net_result(RowKind::NetResult, ColKind::Month, amount(0x00FF_FFD7).set_bold())]
+    fn rows_are_emphasized_by_their_kind(
+        #[case] row: RowKind,
+        #[case] col: ColKind,
+        #[case] expected: Format,
+    ) {
+        assert_eq!(cell_format(row, col), expected);
     }
 
     #[test]
