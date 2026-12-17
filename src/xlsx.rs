@@ -1,5 +1,5 @@
-use crate::report::{Content, Sheet};
-use rust_xlsxwriter::{Formula, Workbook};
+use crate::report::{ColKind, Content, RowKind, Sheet};
+use rust_xlsxwriter::{Format, Formula, Workbook};
 use std::error::Error;
 use std::path::Path;
 
@@ -19,6 +19,11 @@ pub fn write(sheet: &Sheet, path: &Path) -> Result<(), Box<dyn Error>> {
     }
     workbook.save(path)?;
     Ok(())
+}
+
+/// The format of a cell depending on the kind of its row and column
+fn cell_format(_row: RowKind, _col: ColKind) -> Format {
+    Format::new()
 }
 
 #[cfg(test)]
