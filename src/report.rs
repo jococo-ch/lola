@@ -1,6 +1,7 @@
 use crate::budget::Budget;
 use crate::close::get_last_of_month_nd;
 use crate::ytd::YtdFigures;
+use rust_xlsxwriter::utility::row_col_to_cell;
 
 /// The content of a single cell
 #[derive(Debug, Clone, PartialEq)]
@@ -64,6 +65,25 @@ impl Sheet {
             content: Content::Number(value),
         });
     }
+
+    fn formula(&mut self, row: u32, col: u16, expr: String, result: f64) {
+        self.cells.push(Cell {
+            row,
+            col,
+            content: Content::Formula { expr, result },
+        });
+    }
+
+    /// The numeric value of a cell (the result for formulas), 0 for empty or text cells
+    fn value_at(&self, row: u32, col: u16) -> f64 {
+        self.cells
+            .iter()
+            .find(|c| c.row == row && c.col == col)
+            .map_or(0.0, |c| match c.content {
+                Content::Number(value) | Content::Formula { result: value, .. } => value,
+                Content::Text(_) => 0.0,
+            })
+    }
 }
 
 /// Builds the budget year-to-date report
@@ -79,11 +99,16 @@ pub fn build_report(budget: &Budget, ytd: &YtdFigures) -> Sheet {
             write_header_row(&mut sheet, row, header, ytd);
             row += 1;
         }
+        let first_post_row = row;
         for key in &group.posts {
             if let Some(post) = budget.post(key) {
                 write_post_row(&mut sheet, row, key, &post.name, budget, ytd);
                 row += 1;
             }
+        }
+        if let Some(footer) = &group.footer {
+            write_footer_row(&mut sheet, row, footer, first_post_row, ytd);
+            row += 1;
         }
     }
     sheet
@@ -94,6 +119,29 @@ fn write_header_row(sheet: &mut Sheet, row: u32, header: &str, ytd: &YtdFigures)
     sheet.text(row, 0, header);
     for col in month_col(1)..=remaining_col(ytd) {
         sheet.text(row, col, "CHF");
+    }
+}
+
+/// Writes the footer row of a group summing up the posts from `first_post_row` to the row above
+fn write_footer_row(
+    sheet: &mut Sheet,
+    row: u32,
+    footer: &str,
+    first_post_row: u32,
+    ytd: &YtdFigures,
+) {
+    sheet.text(row, 0, footer);
+    let last_post_row = row - 1;
+    for col in 1..remaining_col(ytd) {
+        let expr = format!(
+            "=SUM({}:{})",
+            cell_ref(first_post_row, col),
+            cell_ref(last_post_row, col)
+        );
+        let result = (first_post_row..=last_post_row)
+            .map(|r| sheet.value_at(r, col))
+            .sum();
+        sheet.formula(row, col, expr, result);
     }
 }
 
@@ -133,6 +181,11 @@ fn month_title(year: &str, month: u32) -> String {
         .map(|d| d.format("%-d.%-m.%y").to_string())
         .unwrap_or_default();
     format!("1.1.-{last_of_month}")
+}
+
+/// The A1 style reference of a cell, e.g. `B4`
+fn cell_ref(row: u32, col: u16) -> String {
+    row_col_to_cell(row, col)
 }
 
 /// The column of the given month (1 = January)

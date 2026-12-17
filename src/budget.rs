@@ -19,6 +19,7 @@ pub struct PostGroup {
     _name: String,
     sort: i64,
     pub header: Option<String>,
+    pub footer: Option<String>,
     pub posts: Vec<String>,
 }
 
