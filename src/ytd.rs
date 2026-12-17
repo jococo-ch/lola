@@ -104,7 +104,6 @@ mod tests {
     fn ytd_figures_are_rounded_to_cents() {
         let journal = polars::df!(
             "Date" => ["2025-01-02", "2025-01-03"],
-            "Description" => ["Posting 1", "Posting 2"],
             "Debit" => ["10100", "10100"],
             "Credit" => ["30100", "30100"],
             "Amount" => [0.1, 0.2],

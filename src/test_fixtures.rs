@@ -550,7 +550,6 @@ pub fn details_df_04(
 pub fn journal_df_01() -> DataFrame {
     df!(
         "Date" => &["2025-01-01", "2025-05-16", "2025-07-20"],
-        "Description" => &["Posting 1", "Posting 2", "Posting 3"],
         "Debit" => &["10100", "36000", "30100"],
         "Credit" => &["30100", "30700", "31000"],
         "Amount" => &[1000.0, 200.0, 100.0],
