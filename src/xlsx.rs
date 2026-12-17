@@ -25,11 +25,33 @@ pub fn write(sheet: &Sheet, path: &Path) -> Result<(), Box<dyn Error>> {
 #[allow(clippy::float_cmp)]
 mod tests {
     use super::*;
-    use crate::report::{Cell, Content, Sheet};
+    use crate::report::{Cell, ColKind, Content, RowKind, Sheet};
     use calamine::{Data, Reader, Xlsx, open_workbook};
+    use rstest::rstest;
+    use rust_xlsxwriter::{Color, Format};
 
     fn cell(row: u32, col: u16, content: Content) -> Cell {
         Cell { row, col, content }
+    }
+
+    fn base(color: u32) -> Format {
+        Format::new()
+            .set_font_name("Calibri")
+            .set_font_size(10)
+            .set_background_color(Color::RGB(color))
+    }
+
+    fn amount(color: u32) -> Format {
+        base(color).set_num_format("#,##0.00")
+    }
+
+    #[rstest]
+    #[case::label(ColKind::Label, base(0x00B2_B2B2))]
+    #[case::budget(ColKind::Budget, amount(0x00B4_C7DC))]
+    #[case::month(ColKind::Month, amount(0x00FF_FFD7))]
+    #[case::remaining(ColKind::Remaining, amount(0x00AF_D095))]
+    fn post_cells_have_the_color_of_the_column(#[case] col: ColKind, #[case] expected: Format) {
+        assert_eq!(cell_format(RowKind::Post, col), expected);
     }
 
     #[test]
