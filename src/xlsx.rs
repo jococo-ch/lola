@@ -8,11 +8,25 @@ const LABEL_WIDTH: f64 = 30.0;
 /// Width of the budget, month and remaining columns
 const AMOUNT_WIDTH: f64 = 14.0;
 
+/// Paper size index of A4
+const PAPER_A4: u8 = 9;
+
 /// Writes `sheet` as Excel file to `path`
 pub fn write(sheet: &Sheet, path: &Path) -> Result<(), Box<dyn Error>> {
     let mut workbook = Workbook::new();
     let worksheet = workbook.add_worksheet().set_name(&sheet.name)?;
     worksheet.set_freeze_panes(1, 1)?;
+    worksheet
+        .set_landscape()
+        .set_paper_size(PAPER_A4)
+        .set_print_fit_to_pages(1, 1)
+        .set_header("&C&A");
+    if let (Some(last_row), Some(last_col)) = (
+        sheet.row_kinds.len().checked_sub(1),
+        sheet.col_kinds.len().checked_sub(1),
+    ) {
+        worksheet.set_print_area(0, 0, u32::try_from(last_row)?, u16::try_from(last_col)?)?;
+    }
     for (col, col_kind) in sheet.col_kinds.iter().enumerate() {
         let width = if *col_kind == ColKind::Label {
             LABEL_WIDTH
