@@ -7,6 +7,33 @@ use std::error::Error;
 /// Account that is not part of the budget and is ignored
 const IGNORED_ACCOUNT: &str = "8900";
 
+/// Year-to-date net amounts per post for every month of a year up to the closing month.
+pub struct YtdFigures {
+    /// the year as `yyyy`
+    pub year: String,
+    /// number of months, i.e. the closing month (1 = January)
+    pub months: u32,
+}
+
+impl YtdFigures {
+    /// Computes the figures for every month from January up to and including `month` (`yyyymm`).
+    pub fn compute(
+        _journal: &DataFrame,
+        _budget: &Budget,
+        _month: &str,
+    ) -> Result<YtdFigures, Box<dyn Error>> {
+        Ok(YtdFigures {
+            year: String::new(),
+            months: 0,
+        })
+    }
+
+    /// The year-to-date amount of the post with key `post` at the end of `month` (1 = January).
+    pub fn value(&self, _post: &str, _month: u32) -> f64 {
+        -1.0
+    }
+}
+
 /// Calculates the year-to-date net amount per post key up to and including `month` (`yyyymm`).
 pub fn ytd_for_month(
     journal: &DataFrame,
