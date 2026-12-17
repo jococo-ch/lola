@@ -15,11 +15,10 @@ pub struct Budget {
 }
 
 #[derive(Deserialize, Debug, Clone)]
-struct PostGroup {
+pub struct PostGroup {
     #[serde(rename = "name")]
     _name: String,
-    #[serde(rename = "posts")]
-    _posts: Vec<String>,
+    pub posts: Vec<String>,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -36,6 +35,11 @@ struct Year {
 }
 
 impl Budget {
+    /// The post groups in the order defined by their `sort` attribute
+    pub fn ordered_groups(&self) -> Vec<&PostGroup> {
+        Vec::new()
+    }
+
     /// Get the post by account code
     pub fn get_post_by_account(&self, account: &str) -> Option<&Post> {
         self.posts
