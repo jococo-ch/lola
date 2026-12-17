@@ -28,6 +28,28 @@ mod tests {
     use std::ffi::OsStr;
 
     #[test]
+    fn export_fails_when_the_program_is_missing() {
+        let error = export_pdf_with("lola-missing-soffice", Path::new("report.xlsx"))
+            .expect_err("export should fail");
+        assert!(
+            error
+                .to_string()
+                .starts_with("lola-missing-soffice konnte nicht gestartet werden"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn export_fails_when_no_pdf_is_created() {
+        let error = export_pdf_with("true", Path::new("lola_report_without_pdf.xlsx"))
+            .expect_err("export should fail");
+        assert_eq!(
+            error.to_string(),
+            "true hat kein PDF lola_report_without_pdf.pdf erzeugt"
+        );
+    }
+
+    #[test]
     fn command_converts_the_report_into_its_directory_with_a_separate_profile() {
         let command = pdf_command(
             "soffice",
