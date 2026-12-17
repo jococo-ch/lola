@@ -273,6 +273,52 @@ mod tests {
     use super::*;
     use rstest::rstest;
 
+    fn cell(index: u32, value: &str) -> String {
+        format!(r#"<Cell ss:Index="{index}"><Data ss:Type="String">{value}</Data></Cell>"#)
+    }
+
+    fn row(cells: &[(u32, &str)]) -> String {
+        let cells: String = cells.iter().map(|(i, v)| cell(*i, v)).collect();
+        format!("<Row>{cells}</Row>")
+    }
+
+    #[test]
+    fn read_xml_extracts_the_postings_of_the_journal_sheet() {
+        let posting = [
+            (8, "2026-01-05T00:00:00.000"),
+            (20, "Kaffee und Kuchen"),
+            (22, "10000"),
+            (24, "30100"),
+            (29, "12.5"),
+        ];
+        let xml = format!(
+            r#"<?xml version="1.0"?>
+<Workbook xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+<Worksheet ss:Name="Accounts"><Table>{}</Table></Worksheet>
+<Worksheet ss:Name="Journal"><Table>{}{}{}</Table></Worksheet>
+</Workbook>"#,
+            row(&posting),
+            row(&[(8, "Datum"), (20, "Beschreibung")]),
+            row(&posting),
+            row(&[(8, "2026-02-01")]),
+        );
+        let path = std::env::temp_dir().join(format!("lola_journal_{}.xls", std::process::id()));
+        std::fs::write(&path, xml).expect("can write the journal");
+
+        let actual = read_xml(&path).expect("can read the journal");
+
+        std::fs::remove_file(&path).expect("can remove the journal");
+        let expected = df!(
+            "Date" => ["2026-01-05", "2026-02-01"],
+            "Description" => ["Kaffee und Kuchen", "description missing"],
+            "Debit" => ["10000", "debit missing"],
+            "Credit" => ["30100", "credit missing"],
+            "Amount" => [12.5, 0.0],
+        )
+        .expect("valid expected journal");
+        assert!(actual.equals_missing(&expected), "{actual}");
+    }
+
     #[rstest]
     #[case("202411", "2024-12-01")]
     #[case("202412", "2025-01-01")]
