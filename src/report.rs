@@ -502,6 +502,21 @@ mod tests {
     }
 
     #[rstest]
+    fn columns_have_a_kind(journal_df_01: DataFrame) {
+        let sheet = report_for(&journal_df_01, "202502");
+        assert_eq!(
+            sheet.col_kinds,
+            vec![
+                ColKind::Label,
+                ColKind::Budget,
+                ColKind::Month,
+                ColKind::Month,
+                ColKind::Remaining
+            ]
+        );
+    }
+
+    #[rstest]
     fn sheet_is_named_after_the_year(journal_df_01: DataFrame) {
         let sheet = report_for(&journal_df_01, "202502");
         assert_eq!(sheet.name, "2025 Total");
