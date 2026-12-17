@@ -311,15 +311,17 @@ mod tests {
     }
 
     #[test]
-    fn all_page_margins_are_one_centimeter() {
+    fn page_margins_are_one_centimeter_except_top_leaving_room_for_the_header() {
         let parts = written_parts(&small_sheet(), &["xl/worksheets/sheet1.xml"]);
         let worksheet = &parts[0];
         let cm = (1.0_f64 / 2.54).to_string();
+        let top = (1.7_f64 / 2.54).to_string();
         let expected = format!(
-            r#"<pageMargins left="{cm}" right="{cm}" top="{cm}" bottom="{cm}" header="{cm}" footer="{cm}"/>"#
+            r#"<pageMargins left="{cm}" right="{cm}" top="{top}" bottom="{cm}" header="{cm}" footer="{cm}"/>"#
         );
         assert!(worksheet.contains(&expected), "margins: {worksheet}");
     }
+
     #[test]
     fn writes_texts_numbers_and_formulas_with_results() {
         let sheet = Sheet {
