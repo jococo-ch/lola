@@ -8,6 +8,9 @@ const LABEL_WIDTH: f64 = 30.0;
 /// Width of the budget, month and remaining columns
 const AMOUNT_WIDTH: f64 = 14.0;
 
+/// Page margins of 1 cm, in inches as expected by Excel
+const MARGIN_INCHES: f64 = 1.0 / 2.54;
+
 /// Paper size index of A4
 const PAPER_A4: u8 = 9;
 
@@ -37,6 +40,14 @@ fn set_up_page(worksheet: &mut Worksheet, sheet: &Sheet) -> Result<(), Box<dyn E
         .set_landscape()
         .set_paper_size(PAPER_A4)
         .set_print_fit_to_pages(1, 1)
+        .set_margins(
+            MARGIN_INCHES,
+            MARGIN_INCHES,
+            MARGIN_INCHES,
+            MARGIN_INCHES,
+            MARGIN_INCHES,
+            MARGIN_INCHES,
+        )
         .set_header("&C&A");
     if let (Some(last_row), Some(last_col)) = (
         sheet.row_kinds.len().checked_sub(1),
