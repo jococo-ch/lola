@@ -81,6 +81,18 @@ impl Budget {
                     "Post group {group_key} refers to unknown post {unknown}"
                 ));
             }
+            // the total of a group with footer is added or subtracted according to the factor
+            let factors: HashSet<i64> = group
+                .posts
+                .iter()
+                .filter_map(|p| self.posts.get(p))
+                .map(|p| p.factor)
+                .collect();
+            if group.footer.is_some() && factors.len() > 1 {
+                return Err(format!(
+                    "Posts of post group {group_key} must have the same factor as it has a footer"
+                ));
+            }
         }
         for post_key in self.posts.keys() {
             let count = self
