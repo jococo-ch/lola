@@ -105,6 +105,17 @@ pub mod tests {
     }
 
     #[rstest]
+    fn ordered_groups_follow_sort() {
+        let budget = read_budget_from_samples();
+        let first_posts: Vec<&str> = budget
+            .ordered_groups()
+            .iter()
+            .map(|g| g.posts[0].as_str())
+            .collect();
+        assert_eq!(first_posts, vec!["E30", "A40", "A520", "A60A", "EX"]);
+    }
+
+    #[rstest]
     fn can_get_dummy_posts() {
         let budget = read_budget_from_samples();
         let accounts = budget.get_first_account_per_post();
