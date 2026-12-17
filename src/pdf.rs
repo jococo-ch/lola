@@ -1,8 +1,16 @@
-//! Exports the written report to PDF using LibreOffice in headless mode.
+//! Exports the written report to PDF using `LibreOffice` in headless mode.
 
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+/// `LibreOffice`, expected in the `PATH`
+const SOFFICE: &str = "soffice";
+
+/// Converts `xlsx` to PDF with `LibreOffice`, returns the path of the PDF.
+pub fn export_pdf(xlsx: &Path) -> Result<PathBuf, Box<dyn Error>> {
+    export_pdf_with(SOFFICE, xlsx)
+}
 
 /// Converts `xlsx` to PDF with `program`, returns the path of the PDF.
 fn export_pdf_with(program: &str, xlsx: &Path) -> Result<PathBuf, Box<dyn Error>> {
@@ -28,8 +36,8 @@ fn export_pdf_with(program: &str, xlsx: &Path) -> Result<PathBuf, Box<dyn Error>
     }
 }
 
-/// The command converting `xlsx` to PDF with `program` (LibreOffice), using the separate user
-/// profile `profile_dir`, so the conversion also works while LibreOffice is running.
+/// The command converting `xlsx` to PDF with `program` (`LibreOffice`), using the separate user
+/// profile `profile_dir`, so the conversion also works while `LibreOffice` is running.
 fn pdf_command(program: &str, xlsx: &Path, profile_dir: &Path) -> Command {
     let out_dir = match xlsx.parent() {
         Some(dir) if !dir.as_os_str().is_empty() => dir,

@@ -1,8 +1,9 @@
 use crate::budget::read_budget_config;
 use crate::close::close_xml::read_xml;
 use crate::derive_month_from_accounts;
+use crate::pdf::export_pdf;
 use crate::report::{Sheet, build_report};
-use crate::report_log::{result_message, written_message};
+use crate::report_log::{pdf_failed_message, pdf_written_message, result_message, written_message};
 use crate::xlsx::write;
 use crate::ytd::YtdFigures;
 
@@ -25,6 +26,10 @@ pub fn close(
     write(&sheet, &path)?;
     println!("{}", written_message(&path, &sheet));
     println!("{}", result_message(&sheet));
+    match export_pdf(&path) {
+        Ok(pdf) => println!("{}", pdf_written_message(&pdf)),
+        Err(e) => eprintln!("{}", pdf_failed_message(&e.to_string())),
+    }
     Ok(())
 }
 
