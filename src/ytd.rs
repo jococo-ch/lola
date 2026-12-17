@@ -74,6 +74,7 @@ pub fn ytd_for_month(
 }
 
 #[cfg(test)]
+#[allow(clippy::float_cmp)]
 mod tests {
     use super::*;
     use crate::budget::tests::read_budget_from_samples;
