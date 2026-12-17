@@ -96,6 +96,35 @@ pub mod tests {
         assert_eq!("Ertrag Restauration", post.name);
     }
 
+    const POST_E30: &str = r#"
+[posts.E30]
+name = "Ertrag Restauration"
+factor = -1
+account_codes = ["30100"]
+"#;
+
+    fn budget_toml(groups: &str, posts: &str) -> String {
+        format!("name = \"Test\"\n[post_groups]\n{groups}\n[posts]\n{posts}\n[years]\n")
+    }
+
+    fn validation_error(toml: &str) -> String {
+        Budget::from_toml(toml)
+            .expect_err("budget should be invalid")
+            .to_string()
+    }
+
+    #[test]
+    fn group_referring_to_an_unknown_post_is_invalid() {
+        let toml = budget_toml(
+            "[post_groups.revenue]\nsort = 1\nname = \"Ertrag\"\nposts = [\"E30\", \"E99\"]\n",
+            POST_E30,
+        );
+        assert_eq!(
+            validation_error(&toml),
+            "Post group revenue refers to unknown post E99"
+        );
+    }
+
     #[rstest]
     fn ordered_groups_follow_sort() {
         let budget = read_budget_from_samples();
