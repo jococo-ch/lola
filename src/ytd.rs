@@ -1,3 +1,17 @@
+use crate::budget::Budget;
+use polars::prelude::DataFrame;
+use std::collections::HashMap;
+use std::error::Error;
+
+/// Calculates the year-to-date net amount per post key up to and including `month` (`yyyymm`).
+pub fn ytd_for_month(
+    _journal: &DataFrame,
+    _budget: &Budget,
+    _month: &str,
+) -> Result<HashMap<String, f64>, Box<dyn Error>> {
+    Ok(HashMap::new())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
