@@ -10,7 +10,7 @@ use std::io::BufReader;
 use std::path::Path;
 
 /// reads the Excel XML format, extracting columns from sheet Journal:
-/// Date, Description, Debit, Credit, Amount.
+/// Date, Debit, Credit, Amount.
 pub(crate) fn read_xml(input_path: &Path) -> Result<DataFrame, Box<dyn Error>> {
     let mut reader = Reader::from_reader(BufReader::new(File::open(input_path)?));
     reader.config_mut().trim_text(true);
@@ -103,13 +103,12 @@ impl JournalParser {
                 .unwrap_or_else(|| default.to_string())
         };
         let date = take(JournalColumn::Date, "1/1/2100");
-        let description = take(JournalColumn::Description, "description missing");
         let debit = take(JournalColumn::Debit, "debit missing");
         let credit = take(JournalColumn::Credit, "credit missing");
         let amount = take(JournalColumn::Amount, "0.0");
         self.row.clear();
         if is_iso_date(date.get(..10).unwrap_or(&date)) {
-            let posting = new_row(&date, description, &debit, &credit, &amount)?;
+            let posting = new_row(&date, &debit, &credit, &amount)?;
             self.journal = self.journal.vstack(&posting)?;
         }
         Ok(())
@@ -152,7 +151,6 @@ fn cut_off_date(last_valid_month: &str) -> String {
 
 fn new_row(
     date: &str,
-    description: String,
     debit: &str,
     credit: &str,
     amount: &str,
@@ -161,7 +159,6 @@ fn new_row(
     let amount_numeric: f64 = amount.parse().unwrap_or(0.0);
     new_row_with_vecs(
         vec![date_trunc.to_string()],
-        vec![description],
         vec![debit.into()],
         vec![credit.into()],
         vec![amount_numeric],
@@ -173,14 +170,12 @@ fn new_empty_frame() -> Result<DataFrame, Box<dyn Error>> {
         Vec::<String>::new(),
         Vec::<String>::new(),
         Vec::<String>::new(),
-        Vec::<String>::new(),
         Vec::<f64>::new(),
     )
 }
 
 fn new_row_with_vecs(
     date: Vec<String>,
-    description: Vec<String>,
     debit: Vec<String>,
     credit: Vec<String>,
     amount: Vec<f64>,
@@ -191,10 +186,6 @@ fn new_row_with_vecs(
             Column::new(
                 JournalColumn::Date.name().into(),
                 Series::new(JournalColumn::Date.name().into(), date),
-            ),
-            Column::new(
-                JournalColumn::Description.name().into(),
-                Series::new(JournalColumn::Description.name().into(), description),
             ),
             Column::new(
                 JournalColumn::Debit.name().into(),
@@ -270,7 +261,6 @@ impl Sheet {
 #[derive(Debug, Clone, Copy)]
 enum JournalColumn {
     Date = 8,
-    Description = 20,
     Debit = 22,
     Credit = 24,
     Amount = 29,
@@ -280,7 +270,6 @@ impl JournalColumn {
     fn name(self) -> &'static str {
         match self {
             JournalColumn::Date => "Date",
-            JournalColumn::Description => "Description",
             JournalColumn::Debit => "Debit",
             JournalColumn::Credit => "Credit",
             JournalColumn::Amount => "Amount",
