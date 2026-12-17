@@ -129,6 +129,22 @@ mod tests {
         );
     }
 
+    #[test]
+    fn pdf_written_message_names_the_file() {
+        assert_eq!(
+            pdf_written_message(Path::new("LoLa_BudgetYTD_2611_20261217_230217.pdf")),
+            "PDF nach LoLa_BudgetYTD_2611_20261217_230217.pdf exportiert."
+        );
+    }
+
+    #[test]
+    fn pdf_failed_message_is_a_warning_with_the_reason() {
+        assert_eq!(
+            pdf_failed_message("soffice konnte nicht gestartet werden"),
+            "Warnung: PDF konnte nicht exportiert werden (soffice konnte nicht gestartet werden)."
+        );
+    }
+
     #[rstest]
     #[case(19_255.36, "19'255.36")]
     #[case(-446.0, "-446.00")]
