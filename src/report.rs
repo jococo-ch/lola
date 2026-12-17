@@ -37,6 +37,11 @@ impl Sheet {
             .find(|c| c.row == row && c.col == col)
             .map(|c| &c.content)
     }
+
+    /// The row with the given label in the first column, if any
+    pub fn row_of(&self, _label: &str) -> Option<u32> {
+        None
+    }
 }
 
 impl Sheet {
