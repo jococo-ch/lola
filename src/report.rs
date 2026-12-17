@@ -32,6 +32,21 @@ pub enum ColKind {
     Remaining,
 }
 
+/// The kind of a row, determines its appearance
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RowKind {
+    Title,
+    #[default]
+    Empty,
+    Header,
+    Post,
+    /// the last post of a group with footer
+    LastPost,
+    Total,
+    OperatingResult,
+    NetResult,
+}
+
 /// The report as a plain model of cells, independent of the spreadsheet library
 #[derive(Debug, Default)]
 pub struct Sheet {
@@ -39,6 +54,8 @@ pub struct Sheet {
     pub cells: Vec<Cell>,
     /// the kind of every column, index = column
     pub col_kinds: Vec<ColKind>,
+    /// the kind of every row, index = row
+    pub row_kinds: Vec<RowKind>,
 }
 
 #[cfg(test)]
