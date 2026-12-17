@@ -11,6 +11,7 @@ use crate::close::close;
 
 mod budget;
 mod close;
+mod ytd;
 
 #[cfg(test)]
 mod test_fixtures;
