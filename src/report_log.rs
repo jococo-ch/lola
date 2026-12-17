@@ -19,13 +19,13 @@ pub fn written_message(path: &Path, sheet: &Sheet) -> String {
 }
 
 /// German message stating that the PDF was exported to `path`.
-pub fn pdf_written_message(_path: &Path) -> String {
-    String::new()
+pub fn pdf_written_message(path: &Path) -> String {
+    format!("PDF nach {} exportiert.", path.display())
 }
 
 /// German warning stating that the PDF could not be exported because of `reason`.
-pub fn pdf_failed_message(_reason: &str) -> String {
-    String::new()
+pub fn pdf_failed_message(reason: &str) -> String {
+    format!("Warnung: PDF konnte nicht exportiert werden ({reason}).")
 }
 
 /// German message with the operating and net result of the latest month.
