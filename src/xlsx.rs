@@ -7,18 +7,47 @@ use std::path::Path;
 pub fn write(sheet: &Sheet, path: &Path) -> Result<(), Box<dyn Error>> {
     let mut workbook = Workbook::new();
     let worksheet = workbook.add_worksheet().set_name(&sheet.name)?;
+    // format the whole used range, including the empty cells
+    for (row, row_kind) in sheet.row_kinds.iter().enumerate() {
+        for (col, col_kind) in sheet.col_kinds.iter().enumerate() {
+            let format = cell_format(*row_kind, *col_kind);
+            worksheet.write_blank(u32::try_from(row)?, u16::try_from(col)?, &format)?;
+        }
+    }
     for cell in &sheet.cells {
+        let format = cell_format(row_kind_of(sheet, cell.row), col_kind_of(sheet, cell.col));
+        let (row, col) = (cell.row, cell.col);
         match &cell.content {
-            Content::Text(value) => _ = worksheet.write_string(cell.row, cell.col, value)?,
-            Content::Number(value) => _ = worksheet.write_number(cell.row, cell.col, *value)?,
+            Content::Text(value) => {
+                _ = worksheet.write_string_with_format(row, col, value, &format)?;
+            }
+            Content::Number(value) => {
+                _ = worksheet.write_number_with_format(row, col, *value, &format)?;
+            }
             Content::Formula { expr, result } => {
                 let formula = Formula::new(expr).set_result(result.to_string());
-                worksheet.write_formula(cell.row, cell.col, formula)?;
+                worksheet.write_formula_with_format(row, col, formula, &format)?;
             }
         }
     }
     workbook.save(path)?;
     Ok(())
+}
+
+fn row_kind_of(sheet: &Sheet, row: u32) -> RowKind {
+    sheet
+        .row_kinds
+        .get(row as usize)
+        .copied()
+        .unwrap_or_default()
+}
+
+fn col_kind_of(sheet: &Sheet, col: u16) -> ColKind {
+    sheet
+        .col_kinds
+        .get(usize::from(col))
+        .copied()
+        .unwrap_or(ColKind::Label)
 }
 
 /// The format of a cell depending on the kind of its row and column
