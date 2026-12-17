@@ -12,6 +12,7 @@ use crate::close::close;
 mod budget;
 mod close;
 mod report;
+mod report_log;
 mod xlsx;
 mod ytd;
 
