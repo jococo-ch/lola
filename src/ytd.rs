@@ -92,6 +92,20 @@ mod tests {
     }
 
     #[rstest]
+    fn ytd_figures_are_rounded_to_cents() {
+        let journal = polars::df!(
+            "Date" => ["2025-01-02", "2025-01-03"],
+            "Description" => ["Posting 1", "Posting 2"],
+            "Debit" => ["10100", "10100"],
+            "Credit" => ["30100", "30100"],
+            "Amount" => [0.1, 0.2],
+        )
+        .expect("valid journal");
+        let budget = read_budget_from_samples();
+        let ytd = YtdFigures::compute(&journal, &budget, "202501").expect("can compute ytd");
+        assert_eq!(ytd.value("E30", 1), 0.3);
+    }
+    #[rstest]
     fn ytd_figures_contain_every_month_up_to_the_closing_month(journal_df_01: DataFrame) {
         let budget = read_budget_from_samples();
         let ytd = YtdFigures::compute(&journal_df_01, &budget, "202507").expect("can compute ytd");
