@@ -66,6 +66,7 @@ mod tests {
     use calamine::{Data, Reader, Xlsx, open_workbook};
     use rstest::rstest;
     use rust_xlsxwriter::{Color, Format};
+    use std::io::Read;
 
     fn cell(row: u32, col: u16, content: Content) -> Cell {
         Cell { row, col, content }
@@ -119,6 +120,42 @@ mod tests {
         #[case] expected: Format,
     ) {
         assert_eq!(cell_format(row, col), expected);
+    }
+
+    /// Reads a part (e.g. `xl/styles.xml`) of the xlsx file at `path`
+    fn xml_part(path: &Path, part: &str) -> String {
+        let file = std::fs::File::open(path).expect("can open the xlsx file");
+        let mut archive = zip::ZipArchive::new(file).expect("xlsx is a zip archive");
+        let mut entry = archive.by_name(part).expect("part exists");
+        let mut xml = String::new();
+        entry.read_to_string(&mut xml).expect("part is text");
+        xml
+    }
+
+    #[test]
+    fn formats_every_cell_of_the_used_range_by_row_and_column_kind() {
+        let sheet = Sheet {
+            name: "2025 Total".to_string(),
+            cells: vec![cell(0, 0, Content::Text("Total".to_string()))],
+            col_kinds: vec![ColKind::Label, ColKind::Month],
+            row_kinds: vec![RowKind::Total, RowKind::Empty],
+        };
+        let path = std::env::temp_dir().join(format!("lola_xlsx_fmt_{}.xlsx", std::process::id()));
+
+        write(&sheet, &path).expect("can write the sheet");
+
+        let styles = xml_part(&path, "xl/styles.xml");
+        let worksheet = xml_part(&path, "xl/worksheets/sheet1.xml");
+        std::fs::remove_file(&path).expect("can remove the written file");
+        assert!(
+            styles.contains("FFFFFFD7"),
+            "color of the month column is used"
+        );
+        assert!(styles.contains("<i/>"), "total row is italic");
+        assert!(
+            worksheet.contains(r#"<c r="B2" s="#),
+            "empty cell of the used range is formatted: {worksheet}"
+        );
     }
 
     #[test]

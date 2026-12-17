@@ -28,6 +28,7 @@ features = [
 pretty_assertions = "1.4"
 rstest = "0.29"
 calamine = "0.40"
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [profile.dev]
 opt-level=1

@@ -1434,6 +1434,7 @@ dependencies = [
  "rust_xlsxwriter",
  "serde",
  "toml",
+ "zip",
 ]
 
 [[package]]
