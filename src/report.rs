@@ -93,7 +93,7 @@ pub fn build_report(budget: &Budget, ytd: &YtdFigures) -> Sheet {
         ..Sheet::default()
     };
     write_title_row(&mut sheet, ytd);
-    let mut row = 1;
+    let mut row = 2; // below the title row and an empty row
     for group in budget.ordered_groups() {
         if let Some(header) = &group.header {
             write_header_row(&mut sheet, row, header, ytd);
@@ -110,6 +110,7 @@ pub fn build_report(budget: &Budget, ytd: &YtdFigures) -> Sheet {
             write_footer_row(&mut sheet, row, footer, first_post_row, ytd);
             row += 1;
         }
+        row += 1; // empty row after each group
     }
     sheet
 }
