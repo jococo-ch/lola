@@ -282,6 +282,20 @@ mod tests {
     }
 
     #[rstest]
+    fn title_and_groups_are_followed_by_an_empty_row(journal_df_01: DataFrame) {
+        let sheet = report_for(&journal_df_01, "202502");
+        assert_eq!(sheet.row_of("Ertrag"), Some(2));
+        let footer = sheet.row_of("Total Ertrag").expect("footer row");
+        assert_eq!(sheet.row_of("Aufwand"), Some(footer + 2));
+        assert!(
+            sheet
+                .cells
+                .iter()
+                .all(|c| c.row != 1 && c.row != footer + 1)
+        );
+    }
+
+    #[rstest]
     fn budget_cell_is_empty_when_there_is_no_budget(journal_df_01: DataFrame) {
         // the sample budget has no amounts for 2023
         let sheet = report_for(&journal_df_01, "202302");
