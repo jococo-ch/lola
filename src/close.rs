@@ -2,6 +2,7 @@ use crate::budget::read_budget_config;
 use crate::close::close_xml::read_xml;
 use crate::derive_month_from_accounts;
 use crate::report::{Sheet, build_report};
+use crate::report_log::{result_message, written_message};
 use crate::xlsx::write;
 use crate::ytd::YtdFigures;
 
@@ -20,7 +21,11 @@ pub fn close(
 ) -> Result<(), Box<dyn Error>> {
     let month = month_of(accounts_file)?;
     let sheet = report_from_files(budget_config_file, accounts_file)?;
-    write(&sheet, &report_path(&month, ts))
+    let path = report_path(&month, ts);
+    write(&sheet, &path)?;
+    println!("{}", written_message(&path, &sheet));
+    println!("{}", result_message(&sheet));
+    Ok(())
 }
 
 /// Derives the closing month (`yyyymm`) from the name of the accounts file
