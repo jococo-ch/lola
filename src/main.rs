@@ -1,6 +1,5 @@
 #![warn(clippy::pedantic)]
 
-use std::env;
 use std::error::Error;
 use std::path::PathBuf;
 
@@ -40,7 +39,6 @@ enum Commands {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    configure_the_environment();
     let cli = Cli::parse();
     let ts = &ts_now();
     match &cli.command {
@@ -51,34 +49,23 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
 }
 
-pub fn configure_the_environment() {
-    unsafe {
-        env::set_var("POLARS_FMT_TABLE_ROUNDED_CORNERS", "1");
-        env::set_var("POLARS_FMT_MAX_COLS", "70");
-        env::set_var("POLARS_FMT_MAX_ROWS", "100");
-        env::set_var("POLARS_FMT_STR_LEN", "50");
-    };
-}
-
 /// Returns the current timestamp in format `<yyyymmdd_HHMMSS>`.
 fn ts_now() -> String {
     Local::now().format("%Y%m%d_%H%M%S").to_string()
 }
 
+/// The accounts file name starts with this prefix, followed by `_<yyyymm>`
+const ACCOUNTS_PREFIX: &str = "konten";
+
 /// Derives the month from the account filename (e.g. `konten_<yyyymm>.xls` -> `<yyyymm>`)
 /// # Errors
 /// Will return `Err` if `file` does not provide the information on the month.
 pub fn derive_month_from_accounts(file: Option<&str>, extension: &str) -> Result<String, String> {
-    derive_month_from(file, "konten", extension)
-}
-
-/// Derive the month from the file starting with specified prefix
-fn derive_month_from(file: Option<&str>, prefix: &str, extension: &str) -> Result<String, String> {
-    let min = format!("{prefix}_yyyymm.{extension}");
-    let underscore_index = min.find('_').unwrap();
+    let min = format!("{ACCOUNTS_PREFIX}_yyyymm.{extension}");
+    let underscore_index = ACCOUNTS_PREFIX.len();
     let static_part = &min[0..=underscore_index];
     let Some(filename) = file else {
-        return Err("Unable to derive filename for intermediate file.".into());
+        return Err("Unable to derive the month from the name of the accounts file.".into());
     };
     if filename.len() < min.len() {
         Err(format!(
@@ -126,9 +113,13 @@ mod tests {
     }
 
     #[rstest]
-    #[case(Some("konten_202409.xlsx"), "xlsx", "202409")]
-    #[case(Some("konten_202410_20241113090027.xlsx"), "xlsx", "202410")]
     #[case(Some("konten_202410.xls"), "xls", "202410")]
+    #[case(Some("konten_202611_20261203_0953.xls"), "xls", "202611")]
+    #[case(
+        Some("kontos_202611.xls"),
+        "xls",
+        "Filename must start with 'konten_'."
+    )]
     fn test_derive_month_from_accounts(
         #[case] input: Option<&str>,
         #[case] extension: &str,

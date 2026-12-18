@@ -6,8 +6,6 @@ use std::path::Path;
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct Budget {
-    #[serde(rename = "name")]
-    _name: String,
     post_groups: HashMap<String, PostGroup>,
     posts: HashMap<String, Post>,
     years: HashMap<String, Year>,
@@ -15,8 +13,6 @@ pub struct Budget {
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct PostGroup {
-    #[serde(rename = "name")]
-    _name: String,
     sort: i64,
     pub header: Option<String>,
     pub footer: Option<String>,
