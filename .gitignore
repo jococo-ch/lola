@@ -1,6 +1,7 @@
 /target
 .idea
 *.xlsx
+*.pdf
 .~lock.*
 workdir/
 .zed/
