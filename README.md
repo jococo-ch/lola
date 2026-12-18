@@ -2,6 +2,7 @@
 
 [![](https://github.com/jococo-ch/lola/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/jococo-ch/lola/actions/workflows/verify.yml)
 [![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=jococo-ch_lola&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=jococo-ch_lola)
+
 CLI to evaluate the monthly Banana accounting Excel export and prepare the monthly closing summary sheet.
 
 Note: The content of this repo was extracted from https://github.com/jococo-ch/lola-sumup.git.
