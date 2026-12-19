@@ -14,7 +14,7 @@ serde = { version = "1.0", features = ["derive"] }
 chrono = "0.4"
 quick-xml = "0.42"
 toml = "1.1"
-rust_xlsxwriter = "0.105"
+rust_xlsxwriter = "0.106"
 
 [dependencies.polars]
 version = "0.55"
